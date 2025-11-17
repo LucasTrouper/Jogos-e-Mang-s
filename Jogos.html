@@ -1,0 +1,2659 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using System.Linq;
+    using System.Text.Json;
+    
+    namespace ListaVendasJogosPersistente
+    {
+        class Venda
+        {
+            public int Id { get; set; }
+            public string Jogo { get; set; }
+            public string Plataforma { get; set; }
+            public decimal Preco { get; set; }
+            public int Quantidade { get; set; }
+            public DateTime DataVenda { get; set; }
+            public decimal Total => Preco * Quantidade;
+        }
+    
+        class GerenciadorVendas
+        {
+            private List<Venda> vendas;
+            private string arquivoDados = "vendas.json";
+            private int proximoId = 1;
+    
+            public GerenciadorVendas()
+            {
+                CarregarVendas();
+            }
+    
+            private void CarregarVendas()
+            {
+                if (File.Exists(arquivoDados))
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<Venda>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                }
+                else
+                {
+                    vendas = new List<Venda>();
+                }
+            }
+    
+            private void SalvarVendas()
+            {
+                var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(arquivoDados, json);
+            }
+    
+            public void AdicionarVenda(string jogo, string plataforma, decimal preco, int quantidade)
+            {
+                var venda = new Venda
+                {
+                    Id = proximoId++,
+                    Jogo = jogo,
+                    Plataforma = plataforma,
+                    Preco = preco,
+                    Quantidade = quantidade,
+                    DataVenda = DateTime.Now
+                };
+    
+                vendas.Add(venda);
+                SalvarVendas();
+            }
+    
+            public List<Venda> ObterVendas() => vendas;
+            
+            public decimal CalcularTotal() => vendas.Sum(v => v.Total);
+        }
+    
+        class Program
+        {
+            static GerenciadorVendas gerenciador = new GerenciadorVendas();
+    
+            static void Main(string[] args)
+            {
+                Console.WriteLine("=== SISTEMA DE VENDAS DE JOGOS (COM PERSISTÊNCIA) ===");
+                
+                while (true)
+                {
+                    ExibirMenu();
+                    var opcao = Console.ReadLine();
+    
+                    switch (opcao)
+                    {
+                        case "1":
+                            AdicionarVenda();
+                            break;
+                        case "2":
+                            ListarVendas();
+                            break;
+                        case "3":
+                            CalcularTotalVendas();
+                            break;
+                        case "4":
+                            BuscarPorJogo();
+                            break;
+                        case "5":
+                            return;
+                        default:
+                            Console.WriteLine("Opção inválida!");
+                            break;
+                    }
+                }
+            }
+    
+            static void ExibirMenu()
+            {
+                Console.WriteLine("\n--- MENU ---");
+                Console.WriteLine("1 - Adicionar Venda");
+                Console.WriteLine("2 - Listar Vendas");
+                Console.WriteLine("3 - Total de Vendas");
+                Console.WriteLine("4 - Buscar por Jogo");
+                Console.WriteLine("5 - Sair");
+                Console.Write("Escolha uma opção: ");
+            }
+    
+            static void AdicionarVenda()
+            {
+                try
+                {
+                    Console.WriteLine("\n--- NOVA VENDA ---");
+                    
+                    Console.Write("Nome do Jogo: ");
+                    var jogo = Console.ReadLine();
+                    
+                    Console.Write("Plataforma: ");
+                    var plataforma = Console.ReadLine();
+                    
+                    Console.Write("Preço: ");
+                    var preco = decimal.Parse(Console.ReadLine());
+                    
+                    Console.Write("Quantidade: ");
+                    var quantidade = int.Parse(Console.ReadLine());
+                    
+                    gerenciador.AdicionarVenda(jogo, plataforma, preco, quantidade);
+                    Console.WriteLine("Venda adicionada com sucesso!");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Erro ao adicionar venda: {ex.Message}");
+                }
+            }
+    
+            static void ListarVendas()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine("\n--- LISTA DE VENDAS ---");
+                
+                if (!vendas.Any())
+                {
+                    Console.WriteLine("Nenhuma venda registrada.");
+                    return;
+                }
+    
+                foreach (var venda in vendas)
+                {
+                    Console.WriteLine($"ID: {venda.Id} | {venda.Jogo} ({venda.Plataforma}) | " +
+                                    $"R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total} | " +
+                                    venda.DataVenda.ToString("dd/MM/yyyy HH:mm"));
+                }
+            }
+    
+            static void CalcularTotalVendas()
+            {
+                var vendas = gerenciador.ObterVendas();
+                var total = gerenciador.CalcularTotal();
+                var quantidadeTotal = vendas.Sum(v => v.Quantidade);
+                
+                Console.WriteLine($"\n--- TOTAL DE VENDAS ---");
+                Console.WriteLine($"Quantidade de transações: {vendas.Count}");
+                Console.WriteLine($"Quantidade de jogos vendidos: {quantidadeTotal}");
+                Console.WriteLine($"Valor total: R$ {total}");
+            }
+    
+            static void BuscarPorJogo()
+            {
+                Console.Write("\nDigite o nome do jogo para buscar: ");
+                var termo = Console.ReadLine().ToLower();
+                
+                var vendasFiltradas = gerenciador.ObterVendas()
+                    .Where(v => v.Jogo.ToLower().Contains(termo))
+                    .ToList();
+    
+                Console.WriteLine($"\n--- VENDAS ENCONTRADAS PARA '{termo}' ---");
+                
+                if (!vendasFiltradas.Any())
+                {
+                    Console.WriteLine("Nenhuma venda encontrada.");
+                    return;
+                }
+    
+                foreach (var venda in vendasFiltradas)
+                {
+                    Console.WriteLine($"ID: {venda.Id} | {venda.Jogo} ({venda.Plataforma}) | " +
+                                    $"R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                }
+            }
+        }
+    }
+
+    using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace CrashBandicootVendas
+{
+    public class VendaCrash
+    {
+        public int Id { get; set; }
+        public string TituloJogo { get; set; }
+        public string Plataforma { get; set; }
+        public string Regiao { get; set; }
+        public decimal Preco { get; set; }
+        public int Quantidade { get; set; }
+        public DateTime DataVenda { get; set; }
+        public string TipoMidia { get; set; } // Física ou Digital
+        public bool EdicaoEspecial { get; set; }
+        public decimal Total => Preco * Quantidade;
+    }
+
+    public class CatalogoCrash
+    {
+        public static readonly List<string> JogosCrash = new List<string>
+        {
+            "Crash Bandicoot (1996)",
+            "Crash Bandicoot 2: Cortex Strikes Back",
+            "Crash Bandicoot 3: Warped",
+            "Crash Team Racing",
+            "Crash Bash",
+            "Crash Bandicoot: The Wrath of Cortex",
+            "Crash Nitro Kart",
+            "Crash Twinsanity",
+            "Crash Tag Team Racing",
+            "Crash of the Titans",
+            "Crash: Mind over Mutant",
+            "Crash Bandicoot N. Sane Trilogy",
+            "Crash Team Racing Nitro-Fueled",
+            "Crash Bandicoot 4: It's About Time",
+            "Crash Bandicoot: On the Run!"
+        };
+
+        public static readonly List<string> Plataformas = new List<string>
+        {
+            "PS1", "PS2", "PS3", "PS4", "PS5", "Xbox", "Xbox 360", "Xbox One", "Xbox Series X/S",
+            "Switch", "GBA", "NDS", "PSP", "Mobile", "PC"
+        };
+    }
+
+    public class GerenciadorVendasCrash
+    {
+        private List<VendaCrash> vendas;
+        private string arquivoDados = "vendas_crash.json";
+        private int proximoId = 1;
+
+        public GerenciadorVendasCrash()
+        {
+            CarregarVendas();
+        }
+
+        private void CarregarVendas()
+        {
+            if (File.Exists(arquivoDados))
+            {
+                try
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<VendaCrash>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                    Console.WriteLine($"Dados carregados: {vendas.Count} vendas encontradas.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Erro ao carregar dados: {ex.Message}");
+                    vendas = new List<VendaCrash>();
+                }
+            }
+            else
+            {
+                vendas = new List<VendaCrash>();
+                Console.WriteLine("Nenhum arquivo de dados encontrado. Iniciando nova lista.");
+            }
+        }
+
+        private void SalvarVendas()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(arquivoDados, json);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Erro ao salvar dados: {ex.Message}");
+            }
+        }
+
+        public void AdicionarVenda(VendaCrash venda)
+        {
+            venda.Id = proximoId++;
+            venda.DataVenda = DateTime.Now;
+            vendas.Add(venda);
+            SalvarVendas();
+        }
+
+        public List<VendaCrash> ObterVendas() => vendas;
+        
+        public decimal CalcularTotalVendas() => vendas.Sum(v => v.Total);
+        
+        public int CalcularTotalJogosVendidos() => vendas.Sum(v => v.Quantidade);
+    }
+
+    class Program
+    {
+        private static GerenciadorVendasCrash gerenciador = new GerenciadorVendasCrash();
+
+        static void Main(string[] args)
+        {
+            Console.WriteLine("🎮 === SISTEMA DE VENDAS - CRASH BANDICOOT COLLECTION === 🎮");
+            Console.WriteLine("🐾 Woah! Vamos gerenciar suas vendas! 🐾\n");
+            
+            while (true)
+            {
+                ExibirMenu();
+                var opcao = Console.ReadLine();
+
+                switch (opcao)
+                {
+                    case "1":
+                        AdicionarVenda();
+                        break;
+                    case "2":
+                        ListarVendas();
+                        break;
+                    case "3":
+                        ExibirEstatisticas();
+                        break;
+                    case "4":
+                        BuscarPorJogo();
+                        break;
+                    case "5":
+                        RelatorioPlataformas();
+                        break;
+                    case "6":
+                        TopJogosMaisVendidos();
+                        break;
+                    case "7":
+                        Console.WriteLine("👋 Obrigado por usar o sistema! Até mais!");
+                        return;
+                    default:
+                        Console.WriteLine("❌ Opção inválida! Tente novamente.");
+                        break;
+                }
+            }
+        }
+
+        static void ExibirMenu()
+        {
+            Console.WriteLine("\n📋 --- MENU PRINCIPAL ---");
+            Console.WriteLine("1 ➕ Adicionar Venda");
+            Console.WriteLine("2 📄 Listar Todas as Vendas");
+            Console.WriteLine("3 📊 Estatísticas Gerais");
+            Console.WriteLine("4 🔍 Buscar por Jogo");
+            Console.WriteLine("5 🎮 Relatório por Plataforma");
+            Console.WriteLine("6 🏆 Top Jogos Mais Vendidos");
+            Console.WriteLine("7 🚪 Sair");
+            Console.Write("👉 Escolha uma opção: ");
+        }
+
+        static void AdicionarVenda()
+        {
+            try
+            {
+                Console.WriteLine("\n🎯 --- NOVA VENDA CRASH BANDICOOT ---");
+                
+                var venda = new VendaCrash();
+                
+                // Selecionar jogo
+                Console.WriteLine("\n🎮 Jogos disponíveis:");
+                for (int i = 0; i < CatalogoCrash.JogosCrash.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoCrash.JogosCrash[i]}");
+                }
+                Console.Write("Selecione o número do jogo: ");
+                var jogoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.TituloJogo = CatalogoCrash.JogosCrash[jogoIndex];
+                
+                // Selecionar plataforma
+                Console.WriteLine("\n🖥️ Plataformas disponíveis:");
+                for (int i = 0; i < CatalogoCrash.Plataformas.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoCrash.Plataformas[i]}");
+                }
+                Console.Write("Selecione o número da plataforma: ");
+                var plataformaIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Plataforma = CatalogoCrash.Plataformas[plataformaIndex];
+                
+                Console.Write("🌎 Região (ex: Brasil, EUA, Europa): ");
+                venda.Regiao = Console.ReadLine();
+                
+                Console.Write("💲 Preço: R$ ");
+                venda.Preco = decimal.Parse(Console.ReadLine());
+                
+                Console.Write("📦 Quantidade: ");
+                venda.Quantidade = int.Parse(Console.ReadLine());
+                
+                Console.Write("💿 Tipo de mídia (Física/Digital): ");
+                venda.TipoMidia = Console.ReadLine();
+                
+                Console.Write("⭐ É edição especial? (S/N): ");
+                venda.EdicaoEspecial = Console.ReadLine().ToLower() == "s";
+                
+                gerenciador.AdicionarVenda(venda);
+                Console.WriteLine($"\n✅ Venda de {venda.TituloJogo} adicionada com sucesso! 🎉");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Erro ao adicionar venda: {ex.Message}");
+            }
+        }
+
+        static void ListarVendas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine("\n📄 --- TODAS AS VENDAS ---");
+            
+            if (!vendas.Any())
+            {
+                Console.WriteLine("📭 Nenhuma venda registrada.");
+                return;
+            }
+
+            foreach (var venda in vendas)
+            {
+                var emojiEspecial = venda.EdicaoEspecial ? "⭐" : "";
+                var emojiMidia = venda.TipoMidia.ToLower() == "digital" ? "📱" : "💿";
+                
+                Console.WriteLine($"\n🆔 ID: {venda.Id}");
+                Console.WriteLine($"🎮 Jogo: {venda.TituloJogo} {emojiEspecial}");
+                Console.WriteLine($"🖥️ Plataforma: {venda.Plataforma} | 🌎 Região: {venda.Regiao}");
+                Console.WriteLine($"💰 Preço: R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                Console.WriteLine($"📦 Mídia: {venda.TipoMidia} {emojiMidia}");
+                Console.WriteLine($"📅 Data: {venda.DataVenda:dd/MM/yyyy HH:mm}");
+                Console.WriteLine("─".PadRight(50, '─'));
+            }
+        }
+
+        static void ExibirEstatisticas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            var totalVendas = gerenciador.CalcularTotalVendas();
+            var totalJogos = gerenciador.CalcularTotalJogosVendidos();
+            
+            Console.WriteLine($"\n📊 --- ESTATÍSTICAS GERAIS ---");
+            Console.WriteLine($"📈 Total de transações: {vendas.Count}");
+            Console.WriteLine($"🎮 Total de jogos vendidos: {totalJogos}");
+            Console.WriteLine($"💰 Valor total em vendas: R$ {totalVendas}");
+            
+            if (vendas.Any())
+            {
+                var vendaMaisCara = vendas.OrderByDescending(v => v.Total).First();
+                var jogoMaisVendido = vendas.GroupBy(v => v.TituloJogo)
+                                           .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                           .First();
+                
+                Console.WriteLine($"🏆 Jogo mais vendido: {jogoMaisVendido.Key} ({jogoMaisVendido.Sum(v => v.Quantidade)} unidades)");
+                Console.WriteLine($"💰 Maior venda: {vendaMaisCara.TituloJogo} - R$ {vendaMaisCara.Total}");
+                
+                var vendasFisicas = vendas.Count(v => v.TipoMidia.ToLower() == "física");
+                var vendasDigitais = vendas.Count(v => v.TipoMidia.ToLower() == "digital");
+                Console.WriteLine($"💿 Vendas físicas: {vendasFisicas} | 📱 Vendas digitais: {vendasDigitais}");
+            }
+        }
+
+        static void BuscarPorJogo()
+        {
+            Console.Write("\n🔍 Digite o nome do jogo para buscar: ");
+            var termo = Console.ReadLine().ToLower();
+            
+            var vendasFiltradas = gerenciador.ObterVendas()
+                .Where(v => v.TituloJogo.ToLower().Contains(termo))
+                .ToList();
+
+            Console.WriteLine($"\n🎯 --- VENDAS ENCONTRADAS PARA '{termo}' ---");
+            
+            if (!vendasFiltradas.Any())
+            {
+                Console.WriteLine("❌ Nenhuma venda encontrada.");
+                return;
+            }
+
+            foreach (var venda in vendasFiltradas)
+            {
+                Console.WriteLine($"🎮 {venda.TituloJogo} | 🖥️ {venda.Plataforma} | " +
+                                $"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total} | " +
+                                $"📅 {venda.DataVenda:dd/MM/yyyy}");
+            }
+            
+            var totalJogo = vendasFiltradas.Sum(v => v.Quantidade);
+            var valorTotalJogo = vendasFiltradas.Sum(v => v.Total);
+            Console.WriteLine($"\n📊 Total para este jogo: {totalJogo} unidades | R$ {valorTotalJogo}");
+        }
+
+        static void RelatorioPlataformas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🎮 --- VENDAS POR PLATAFORMA ---");
+            
+            var porPlataforma = vendas.GroupBy(v => v.Plataforma)
+                                     .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porPlataforma)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                Console.WriteLine($"🖥️ {grupo.Key}: {totalUnidades} unidades | R$ {totalValor}");
+            }
+        }
+
+        static void TopJogosMaisVendidos()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🏆 --- TOP JOGOS MAIS VENDIDOS ---");
+            
+            var topJogos = vendas.GroupBy(v => v.TituloJogo)
+                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                .Take(5);
+            
+            int posicao = 1;
+            foreach (var jogo in topJogos)
+            {
+                var emojiPosicao = posicao == 1 ? "🥇" : posicao == 2 ? "🥈" : posicao == 3 ? "🥉" : "🎯";
+                var totalUnidades = jogo.Sum(v => v.Quantidade);
+                var totalValor = jogo.Sum(v => v.Total);
+                
+                Console.WriteLine($"{emojiPosicao} {posicao}º - {jogo.Key}");
+                Console.WriteLine($"   📦 {totalUnidades} unidades | 💰 R$ {totalValor}");
+                posicao++;
+            }
+        }
+    }
+}
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace DoomVendas
+{
+    public class VendaDoom
+    {
+        public int Id { get; set; }
+        public string TituloJogo { get; set; }
+        public string Plataforma { get; set; }
+        public string Edicao { get; set; } // Standard, Deluxe, Collector's
+        public decimal Preco { get; set; }
+        public int Quantidade { get; set; }
+        public DateTime DataVenda { get; set; }
+        public string TipoMidia { get; set; } // Física ou Digital
+        public bool IncluiDLC { get; set; }
+        public string Classificacao { get; set; } // Mature, Teen, etc.
+        public decimal Total => Preco * Quantidade;
+    }
+
+    public class CatalogoDoom
+    {
+        public static readonly List<string> JogosDoom = new List<string>
+        {
+            "DOOM (1993) - The Original",
+            "DOOM II: Hell on Earth",
+            "Final DOOM",
+            "DOOM 64",
+            "DOOM 3",
+            "DOOM 3: Resurrection of Evil",
+            "DOOM 3: BFG Edition",
+            "DOOM (2016)",
+            "DOOM Eternal",
+            "DOOM Eternal: The Ancient Gods - Part One",
+            "DOOM Eternal: The Ancient Gods - Part Two",
+            "DOOM VFR",
+            "DOOM RPG",
+            "DOOM II RPG",
+            "DOOM 2016 / Eternal Collector's Edition"
+        };
+
+        public static readonly List<string> PlataformasDoom = new List<string>
+        {
+            "PC", "PS1", "PS3", "PS4", "PS5", "Xbox", "Xbox 360", "Xbox One", "Xbox Series X/S",
+            "Switch", "Nintendo 64", "Game Boy Advance", "Mobile", "VR", "Stadia"
+        };
+
+        public static readonly List<string> Edicoes = new List<string>
+        {
+            "Standard", "Deluxe", "Collector's Edition", "Digital Deluxe", "Rip and Tear Edition"
+        };
+
+        public static readonly Dictionary<string, string> Classificacoes = new Dictionary<string, string>
+        {
+            {"DOOM (1993)", "Mature"},
+            {"DOOM II: Hell on Earth", "Mature"},
+            {"DOOM 64", "Mature"},
+            {"DOOM 3", "Mature"},
+            {"DOOM (2016)", "Mature"},
+            {"DOOM Eternal", "Mature"},
+            {"DOOM RPG", "Teen"},
+            {"DOOM II RPG", "Teen"}
+        };
+    }
+
+    public class GerenciadorVendasDoom
+    {
+        private List<VendaDoom> vendas;
+        private string arquivoDados = "vendas_doom.json";
+        private int proximoId = 1;
+
+        public GerenciadorVendasDoom()
+        {
+            CarregarVendas();
+        }
+
+        private void CarregarVendas()
+        {
+            if (File.Exists(arquivoDados))
+            {
+                try
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<VendaDoom>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                    Console.WriteLine($"🔥 Dados carregados: {vendas.Count} vendas encontradas.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"💀 Erro ao carregar dados: {ex.Message}");
+                    vendas = new List<VendaDoom>();
+                }
+            }
+            else
+            {
+                vendas = new List<VendaDoom>();
+                Console.WriteLine("💀 Nenhum arquivo de dados encontrado. Iniciando nova lista.");
+            }
+        }
+
+        private void SalvarVendas()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(arquivoDados, json);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"💀 Erro ao salvar dados: {ex.Message}");
+            }
+        }
+
+        public void AdicionarVenda(VendaDoom venda)
+        {
+            venda.Id = proximoId++;
+            venda.DataVenda = DateTime.Now;
+            vendas.Add(venda);
+            SalvarVendas();
+        }
+
+        public List<VendaDoom> ObterVendas() => vendas;
+        
+        public decimal CalcularTotalVendas() => vendas.Sum(v => v.Total);
+        
+        public int CalcularTotalJogosVendidos() => vendas.Sum(v => v.Quantidade);
+    }
+
+    class Program
+    {
+        private static GerenciadorVendasDoom gerenciador = new GerenciadorVendasDoom();
+
+        static void Main(string[] args)
+        {
+            Console.WriteLine("🔥 === SISTEMA DE VENDAS - DOOM SLAYER COLLECTION === 🔥");
+            Console.WriteLine("💀 RIP AND TEAR! Vamos gerenciar suas vendas! 💀\n");
+            
+            while (true)
+            {
+                ExibirMenu();
+                var opcao = Console.ReadLine();
+
+                switch (opcao)
+                {
+                    case "1":
+                        AdicionarVenda();
+                        break;
+                    case "2":
+                        ListarVendas();
+                        break;
+                    case "3":
+                        ExibirEstatisticas();
+                        break;
+                    case "4":
+                        BuscarPorJogo();
+                        break;
+                    case "5":
+                        RelatorioPlataformas();
+                        break;
+                    case "6":
+                        TopJogosMaisVendidos();
+                        break;
+                    case "7":
+                        VendasPorEdicao();
+                        break;
+                    case "8":
+                        DemonSlayerReport();
+                        break;
+                    case "9":
+                        Console.WriteLine("👹 Obrigado por usar o sistema! Until it is done!");
+                        return;
+                    default:
+                        Console.WriteLine("💀 Opção inválida! Try again, marine!");
+                        break;
+                }
+            }
+        }
+
+        static void ExibirMenu()
+        {
+            Console.WriteLine("\n📋 --- MENU DOOM SLAYER ---");
+            Console.WriteLine("1 ➕ Adicionar Venda");
+            Console.WriteLine("2 📄 Listar Todas as Vendas");
+            Console.WriteLine("3 📊 Estatísticas do Campo de Batalha");
+            Console.WriteLine("4 🔍 Buscar por Jogo");
+            Console.WriteLine("5 🎮 Relatório por Plataforma");
+            Console.WriteLine("6 🏆 Top Jogos Mais Vendidos");
+            Console.WriteLine("7 💎 Vendas por Edição");
+            Console.WriteLine("8 👹 Relatório Demon Slayer");
+            Console.WriteLine("9 🚪 Sair");
+            Console.Write("👉 Escolha uma opção: ");
+        }
+
+        static void AdicionarVenda()
+        {
+            try
+            {
+                Console.WriteLine("\n🎯 --- NOVA VENDA DOOM ---");
+                
+                var venda = new VendaDoom();
+                
+                // Selecionar jogo
+                Console.WriteLine("\n🎮 Jogos DOOM disponíveis:");
+                for (int i = 0; i < CatalogoDoom.JogosDoom.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoDoom.JogosDoom[i]}");
+                }
+                Console.Write("Selecione o número do jogo: ");
+                var jogoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.TituloJogo = CatalogoDoom.JogosDoom[jogoIndex];
+                
+                // Selecionar plataforma
+                Console.WriteLine("\n🖥️ Plataformas disponíveis:");
+                for (int i = 0; i < CatalogoDoom.PlataformasDoom.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoDoom.PlataformasDoom[i]}");
+                }
+                Console.Write("Selecione o número da plataforma: ");
+                var plataformaIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Plataforma = CatalogoDoom.PlataformasDoom[plataformaIndex];
+                
+                // Selecionar edição
+                Console.WriteLine("\n💎 Edições disponíveis:");
+                for (int i = 0; i < CatalogoDoom.Edicoes.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoDoom.Edicoes[i]}");
+                }
+                Console.Write("Selecione o número da edição: ");
+                var edicaoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Edicao = CatalogoDoom.Edicoes[edicaoIndex];
+                
+                Console.Write("💲 Preço: R$ ");
+                venda.Preco = decimal.Parse(Console.ReadLine());
+                
+                Console.Write("📦 Quantidade de unidades: ");
+                venda.Quantidade = int.Parse(Console.ReadLine());
+                
+                Console.Write("💿 Tipo de mídia (Física/Digital): ");
+                venda.TipoMidia = Console.ReadLine();
+                
+                Console.Write("🔄 Inclui DLC? (S/N): ");
+                venda.IncluiDLC = Console.ReadLine().ToLower() == "s";
+                
+                // Classificação automática baseada no jogo
+                venda.Classificacao = CatalogoDoom.Classificacoes.ContainsKey(venda.TituloJogo.Split('-')[0].Trim()) 
+                    ? CatalogoDoom.Classificacoes[venda.TituloJogo.Split('-')[0].Trim()] 
+                    : "Mature";
+
+                gerenciador.AdicionarVenda(venda);
+                Console.WriteLine($"\n✅ Venda de {venda.TituloJogo} registrada! 🔥");
+                Console.WriteLine("💀 DEMONS SLAIN! +100 POINTS");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"💀 Erro ao adicionar venda: {ex.Message}");
+            }
+        }
+
+        static void ListarVendas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine("\n📄 --- TODAS AS VENDAS DOOM ---");
+            
+            if (!vendas.Any())
+            {
+                Console.WriteLine("📭 Nenhuma venda registrada. The fortress is empty.");
+                return;
+            }
+
+            foreach (var venda in vendas)
+            {
+                var emojiDLC = venda.IncluiDLC ? "🔄" : "";
+                var emojiMidia = venda.TipoMidia.ToLower() == "digital" ? "📱" : "💿";
+                var emojiClassificacao = venda.Classificacao == "Mature" ? "🔞" : "⚠️";
+                
+                Console.WriteLine($"\n🆔 ID: {venda.Id}");
+                Console.WriteLine($"🎮 {venda.TituloJogo}");
+                Console.WriteLine($"🖥️ {venda.Plataforma} | 💎 {venda.Edicao} {emojiDLC}");
+                Console.WriteLine($"💰 BFG: R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                Console.WriteLine($"📦 {venda.TipoMidia} {emojiMidia} | {emojiClassificacao} {venda.Classificacao}");
+                Console.WriteLine($"📅 Hell invaded on: {venda.DataVenda:dd/MM/yyyy HH:mm}");
+                Console.WriteLine("─".PadRight(60, '─'));
+            }
+        }
+
+        static void ExibirEstatisticas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            var totalVendas = gerenciador.CalcularTotalVendas();
+            var totalJogos = gerenciador.CalcularTotalJogosVendidos();
+            
+            Console.WriteLine($"\n📊 --- ESTATÍSTICAS DO CAMPO DE BATALHA ---");
+            Console.WriteLine($"📈 Total de transações: {vendas.Count}");
+            Console.WriteLine($"🎮 Total de jogos vendidos: {totalJogos}");
+            Console.WriteLine($"💰 Valor total em vendas: R$ {totalVendas}");
+            
+            if (vendas.Any())
+            {
+                var vendaMaisCara = vendas.OrderByDescending(v => v.Total).First();
+                var jogoMaisVendido = vendas.GroupBy(v => v.TituloJogo)
+                                           .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                           .First();
+                
+                Console.WriteLine($"🏆 Jogo mais vendido: {jogoMaisVendido.Key}");
+                Console.WriteLine($"   👹 Demons slayed: {jogoMaisVendido.Sum(v => v.Quantidade)} units");
+                Console.WriteLine($"💰 Maior venda: {vendaMaisCara.TituloJogo} - R$ {vendaMaisCara.Total}");
+                
+                var vendasColetoras = vendas.Count(v => v.Edicao.Contains("Collector") || v.Edicao.Contains("Rip and Tear"));
+                Console.WriteLine($"💎 Edições coletor/limited: {vendasColetoras}");
+                
+                var vendasComDLC = vendas.Count(v => v.IncluiDLC);
+                Console.WriteLine($"🔄 Vendas com DLC: {vendasComDLC}");
+            }
+        }
+
+        static void BuscarPorJogo()
+        {
+            Console.Write("\n🔍 Digite o nome do jogo DOOM para buscar: ");
+            var termo = Console.ReadLine().ToLower();
+            
+            var vendasFiltradas = gerenciador.ObterVendas()
+                .Where(v => v.TituloJogo.ToLower().Contains(termo))
+                .ToList();
+
+            Console.WriteLine($"\n🎯 --- VENDAS ENCONTRADAS PARA '{termo}' ---");
+            
+            if (!vendasFiltradas.Any())
+            {
+                Console.WriteLine("💀 Nenhuma venda encontrada. No demons here.");
+                return;
+            }
+
+            foreach (var venda in vendasFiltradas)
+            {
+                Console.WriteLine($"🎮 {venda.TituloJogo} | 🖥️ {venda.Plataforma} | " +
+                                $"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+            }
+            
+            var totalJogo = vendasFiltradas.Sum(v => v.Quantidade);
+            var valorTotalJogo = vendasFiltradas.Sum(v => v.Total);
+            Console.WriteLine($"\n📊 Total para este jogo: {totalJogo} units | R$ {valorTotalJogo}");
+        }
+
+        static void RelatorioPlataformas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🎮 --- VENDAS POR PLATAFORMA ---");
+            
+            var porPlataforma = vendas.GroupBy(v => v.Plataforma)
+                                     .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porPlataforma)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = grupo.Key == "PC" ? "🖥️" : grupo.Key.Contains("PS") ? "🎮" : grupo.Key.Contains("Xbox") ? "⚡" : "🎯";
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} units | R$ {totalValor}");
+            }
+        }
+
+        static void TopJogosMaisVendidos()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🏆 --- TOP DOOM GAMES - MOST SLAYED ---");
+            
+            var topJogos = vendas.GroupBy(v => v.TituloJogo)
+                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                .Take(5);
+            
+            int posicao = 1;
+            foreach (var jogo in topJogos)
+            {
+                var emojiPosicao = posicao == 1 ? "👑" : posicao == 2 ? "🔥" : posicao == 3 ? "💀" : "🎯";
+                var totalUnidades = jogo.Sum(v => v.Quantidade);
+                var totalValor = jogo.Sum(v => v.Total);
+                
+                Console.WriteLine($"{emojiPosicao} {posicao}º - {jogo.Key}");
+                Console.WriteLine($"   📦 {totalUnidades} demons slayed | 💰 R$ {totalValor}");
+                posicao++;
+            }
+        }
+
+        static void VendasPorEdicao()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n💎 --- VENDAS POR EDIÇÃO ---");
+            
+            var porEdicao = vendas.GroupBy(v => v.Edicao)
+                                 .OrderByDescending(g => g.Sum(v => v.Total));
+            
+            foreach (var grupo in porEdicao)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = grupo.Key.Contains("Collector") ? "💎" : grupo.Key.Contains("Deluxe") ? "⭐" : "🎯";
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} units | R$ {totalValor}");
+            }
+        }
+
+        static void DemonSlayerReport()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n👹 --- DEMON SLAYER REPORT ---");
+            Console.WriteLine("💀 CLASSIFIED: UAC MILITARY INTELLIGENCE");
+            
+            var totalDemonsSlayed = vendas.Sum(v => v.Quantidade);
+            var hellFunds = vendas.Sum(v => v.Total);
+            var avgPerGame = vendas.Any() ? hellFunds / vendas.Count : 0;
+            
+            Console.WriteLine($"📊 Total Demons Slayed (Units Sold): {totalDemonsSlayed}");
+            Console.WriteLine($"💰 Hell Funds Collected: R$ {hellFunds}");
+            Console.WriteLine($"📈 Average per Mission: R$ {avgPerGame:F2}");
+            
+            var classicDoomSales = vendas.Where(v => v.TituloJogo.Contains("1993") || 
+                                                   v.TituloJogo.Contains("DOOM II") || 
+                                                   v.TituloJogo.Contains("DOOM 64"))
+                                        .Sum(v => v.Quantidade);
+            var modernDoomSales = vendas.Where(v => v.TituloJogo.Contains("2016") || 
+                                                   v.TituloJogo.Contains("Eternal"))
+                                       .Sum(v => v.Quantidade);
+            
+            Console.WriteLine($"🎮 Classic DOOM Sales: {classicDoomSales} units");
+            Console.WriteLine($"🔥 Modern DOOM Sales: {modernDoomSales} units");
+            Console.WriteLine("💀 REPORT END - KEEP FIGHTING, MARINE!");
+        }
+    }
+}
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ResidentEvilVendas
+{
+    public class VendaResidentEvil
+    {
+        public int Id { get; set; }
+        public string TituloJogo { get; set; }
+        public int AnoJogo { get; set; }
+        public string Plataforma { get; set; }
+        public string TipoEdicao { get; set; } // Standard, Collector's, Deluxe
+        public string Categoria { get; set; } // Survival Horror, Action, Remake
+        public string Protagonista { get; set; } // Chris, Leon, Jill, etc.
+        public decimal Preco { get; set; }
+        public int Quantidade { get; set; }
+        public DateTime DataVenda { get; set; }
+        public string TipoMidia { get; set; } // Física ou Digital
+        public bool IncluiContentExtra { get; set; }
+        public string Classificacao { get; set; }
+        public decimal Total => Preco * Quantidade;
+    }
+
+    public class CatalogoResidentEvil
+    {
+        public static readonly List<(string Titulo, int Ano, string Protagonista, string Categoria)> JogosRE = new()
+        {
+            ("Resident Evil (1996)", 1996, "Chris/Jill", "Survival Horror"),
+            ("Resident Evil 2", 1998, "Leon/Claire", "Survival Horror"),
+            ("Resident Evil 3: Nemesis", 1999, "Jill Valentine", "Survival Horror"),
+            ("Resident Evil: Code Veronica", 2000, "Claire/Chris", "Survival Horror"),
+            ("Resident Evil Zero", 2002, "Rebecca/Billy", "Survival Horror"),
+            ("Resident Evil 4", 2005, "Leon Kennedy", "Action Horror"),
+            ("Resident Evil 5", 2009, "Chris/Sheva", "Action Horror"),
+            ("Resident Evil 6", 2012, "Leon/Chris/Jake", "Action Horror"),
+            ("Resident Evil 7: Biohazard", 2017, "Ethan Winters", "Survival Horror"),
+            ("Resident Evil Village", 2021, "Ethan Winters", "Survival Horror"),
+            ("Resident Evil RE:make", 2002, "Chris/Jill", "Remake"),
+            ("Resident Evil 2 Remake", 2019, "Leon/Claire", "Remake"),
+            ("Resident Evil 3 Remake", 2020, "Jill Valentine", "Remake"),
+            ("Resident Evil: Revelations", 2012, "Jill/Chris", "Survival Horror"),
+            ("Resident Evil: Revelations 2", 2015, "Claire/Barry", "Survival Horror"),
+            ("Resident Evil: Outbreak", 2003, "Vários", "Online Survival"),
+            ("Resident Evil: Outbreak File #2", 2004, "Vários", "Online Survival"),
+            ("Resident Evil: Operation Raccoon City", 2012, "USS Team", "Tactical Shooter"),
+            ("Umbrella Chronicles", 2007, "Vários", "Rail Shooter"),
+            ("Darkside Chronicles", 2009, "Leon/Claire", "Rail Shooter")
+        };
+
+        public static readonly List<string> PlataformasRE = new()
+        {
+            "PS1", "PS2", "PS3", "PS4", "PS5", "Xbox", "Xbox 360", "Xbox One", "Xbox Series X/S",
+            "GameCube", "Wii", "Switch", "PC", "Dreamcast", "PSP", "3DS", "VR"
+        };
+
+        public static readonly List<string> Edicoes = new()
+        {
+            "Standard", "Collector's Edition", "Deluxe Edition", "Zombie Edition",
+            "Premium Edition", "Digital Deluxe", "Complete Edition"
+        };
+
+        public static readonly List<string> Protagonistas = new()
+        {
+            "Chris Redfield", "Jill Valentine", "Leon S. Kennedy", "Claire Redfield",
+            "Albert Wesker", "Rebecca Chambers", "Ethan Winters", "Barry Burton",
+            "Ada Wong", "Sheva Alomar", "Vários"
+        };
+
+        public static readonly Dictionary<string, string> VilaoPrincipal = new()
+        {
+            {"Resident Evil (1996)", "Albert Wesker/Tyrant"},
+            {"Resident Evil 2", "William Birkin/Mr. X"},
+            {"Resident Evil 3: Nemesis", "Nemesis"},
+            {"Resident Evil 4", "Osmund Saddler"},
+            {"Resident Evil 5", "Albert Wesker"},
+            {"Resident Evil 7: Biohazard", "Jack Baker"},
+            {"Resident Evil Village", "Mother Miranda"},
+            {"Resident Evil 2 Remake", "William Birkin/Mr. X"},
+            {"Resident Evil 3 Remake", "Nemesis"}
+        };
+    }
+
+    public class GerenciadorVendasRE
+    {
+        private List<VendaResidentEvil> vendas;
+        private string arquivoDados = "vendas_resident_evil.json";
+        private int proximoId = 1;
+
+        public GerenciadorVendasRE()
+        {
+            CarregarVendas();
+        }
+
+        private void CarregarVendas()
+        {
+            if (File.Exists(arquivoDados))
+            {
+                try
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<VendaResidentEvil>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                    Console.WriteLine($"🧟 Dados carregados: {vendas.Count} vendas encontradas no arquivo da Umbrella.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"☣️ Erro ao carregar dados: {ex.Message}");
+                    vendas = new List<VendaResidentEvil>();
+                }
+            }
+            else
+            {
+                vendas = new List<VendaResidentEvil>();
+                Console.WriteLine("📁 Nenhum arquivo de dados encontrado. Iniciando novo relatório da Corporação.");
+            }
+        }
+
+        private void SalvarVendas()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(arquivoDados, json);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"☣️ Erro ao salvar dados: {ex.Message}");
+            }
+        }
+
+        public void AdicionarVenda(VendaResidentEvil venda)
+        {
+            venda.Id = proximoId++;
+            venda.DataVenda = DateTime.Now;
+            vendas.Add(venda);
+            SalvarVendas();
+        }
+
+        public List<VendaResidentEvil> ObterVendas() => vendas;
+        
+        public decimal CalcularTotalVendas() => vendas.Sum(v => v.Total);
+        
+        public int CalcularTotalJogosVendidos() => vendas.Sum(v => v.Quantidade);
+    }
+
+    class Program
+    {
+        private static GerenciadorVendasRE gerenciador = new GerenciadorVendasRE();
+
+        static void Main(string[] args)
+        {
+            Console.WriteLine("☣️ === SISTEMA DE VENDAS - RESIDENT EVIL COLLECTION === ☣️");
+            Console.WriteLine("🧟 WELCOME TO THE WORLD OF SURVIVAL HORROR!\n");
+            
+            while (true)
+            {
+                ExibirMenu();
+                var opcao = Console.ReadLine();
+
+                switch (opcao)
+                {
+                    case "1":
+                        AdicionarVenda();
+                        break;
+                    case "2":
+                        ListarVendas();
+                        break;
+                    case "3":
+                        ExibirEstatisticasRaccoon();
+                        break;
+                    case "4":
+                        BuscarPorJogo();
+                        break;
+                    case "5":
+                        RelatorioPorPlataforma();
+                        break;
+                    case "6":
+                        TopJogosMaisVendidos();
+                        break;
+                    case "7":
+                        RelatorioPorProtagonista();
+                        break;
+                    case "8":
+                        AnaliseCronologica();
+                        break;
+                    case "9":
+                        RelatorioUmbrella();
+                        break;
+                    case "10":
+                        Console.WriteLine("🚪 Saindo do sistema... Stay alert out there!");
+                        return;
+                    default:
+                        Console.WriteLine("❌ Opção inválida! It's a trap!");
+                        break;
+                }
+            }
+        }
+
+        static void ExibirMenu()
+        {
+            Console.WriteLine("\n📋 --- MENU S.T.A.R.S. ---");
+            Console.WriteLine("1 ➕ Adicionar Venda");
+            Console.WriteLine("2 📄 Listar Todas as Vendas");
+            Console.WriteLine("3 📊 Estatísticas de Raccoon City");
+            Console.WriteLine("4 🔍 Buscar por Jogo");
+            Console.WriteLine("5 🎮 Relatório por Plataforma");
+            Console.WriteLine("6 🏆 Top Jogos Mais Vendidos");
+            Console.WriteLine("7 👥 Relatório por Protagonista");
+            Console.WriteLine("8 📅 Análise Cronológica");
+            Console.WriteLine("9 ☣️ Relatório Corporação Umbrella");
+            Console.WriteLine("10 🚪 Sair");
+            Console.Write("👉 Escolha uma opção: ");
+        }
+
+        static void AdicionarVenda()
+        {
+            try
+            {
+                Console.WriteLine("\n🎯 --- NOVA VENDA RESIDENT EVIL ---");
+                
+                var venda = new VendaResidentEvil();
+                
+                // Selecionar jogo
+                Console.WriteLine("\n🎮 Jogos Resident Evil disponíveis:");
+                for (int i = 0; i < CatalogoResidentEvil.JogosRE.Count; i++)
+                {
+                    var jogo = CatalogoResidentEvil.JogosRE[i];
+                    Console.WriteLine($"{i + 1}. {jogo.Titulo} ({jogo.Ano}) - {jogo.Protagonista}");
+                }
+                Console.Write("Selecione o número do jogo: ");
+                var jogoIndex = int.Parse(Console.ReadLine()) - 1;
+                var jogoSelecionado = CatalogoResidentEvil.JogosRE[jogoIndex];
+                venda.TituloJogo = jogoSelecionado.Titulo;
+                venda.AnoJogo = jogoSelecionado.Ano;
+                venda.Categoria = jogoSelecionado.Categoria;
+                venda.Protagonista = jogoSelecionado.Protagonista;
+                
+                // Selecionar plataforma
+                Console.WriteLine("\n🖥️ Plataformas disponíveis:");
+                for (int i = 0; i < CatalogoResidentEvil.PlataformasRE.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoResidentEvil.PlataformasRE[i]}");
+                }
+                Console.Write("Selecione o número da plataforma: ");
+                var plataformaIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Plataforma = CatalogoResidentEvil.PlataformasRE[plataformaIndex];
+                
+                // Selecionar edição
+                Console.WriteLine("\n💎 Edições disponíveis:");
+                for (int i = 0; i < CatalogoResidentEvil.Edicoes.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoResidentEvil.Edicoes[i]}");
+                }
+                Console.Write("Selecione o número da edição: ");
+                var edicaoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.TipoEdicao = CatalogoResidentEvil.Edicoes[edicaoIndex];
+                
+                Console.Write("💲 Preço: R$ ");
+                venda.Preco = decimal.Parse(Console.ReadLine());
+                
+                Console.Write("📦 Quantidade de unidades: ");
+                venda.Quantidade = int.Parse(Console.ReadLine());
+                
+                Console.Write("💿 Tipo de mídia (Física/Digital): ");
+                venda.TipoMidia = Console.ReadLine();
+                
+                Console.Write("🎁 Inclui conteúdo extra? (S/N): ");
+                venda.IncluiContentExtra = Console.ReadLine().ToLower() == "s";
+                
+                venda.Classificacao = "Mature";
+
+                gerenciador.AdicionarVenda(venda);
+                Console.WriteLine($"\n✅ Venda de {venda.TituloJogo} registrada!");
+                Console.WriteLine("🧟 You've now entered the world of survival horror!");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"☣️ Erro ao adicionar venda: {ex.Message}");
+            }
+        }
+
+        static void ListarVendas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine("\n📄 --- RELATÓRIO DE VENDAS - S.T.A.R.S. ---");
+            
+            if (!vendas.Any())
+            {
+                Console.WriteLine("📭 Nenhuma venda registrada. The mansion is empty.");
+                return;
+            }
+
+            foreach (var venda in vendas)
+            {
+                var emojiExtra = venda.IncluiContentExtra ? "🎁" : "";
+                var emojiMidia = venda.TipoMidia.ToLower() == "digital" ? "📱" : "💿";
+                var emojiCategoria = venda.Categoria.Contains("Survival") ? "🧟" : 
+                                   venda.Categoria.Contains("Action") ? "🔫" : "🔄";
+                
+                Console.WriteLine($"\n🆔 ID: {venda.Id}");
+                Console.WriteLine($"🎮 {venda.TituloJogo} ({venda.AnoJogo})");
+                Console.WriteLine($"👥 {venda.Protagonista} | {emojiCategoria} {venda.Categoria}");
+                Console.WriteLine($"🖥️ {venda.Plataforma} | 💎 {venda.TipoEdicao} {emojiExtra}");
+                Console.WriteLine($"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                Console.WriteLine($"📦 {venda.TipoMidia} {emojiMidia} | 🔞 {venda.Classificacao}");
+                Console.WriteLine($"📅 Data: {venda.DataVenda:dd/MM/yyyy HH:mm}");
+                Console.WriteLine("─".PadRight(70, '─'));
+            }
+        }
+
+        static void ExibirEstatisticasRaccoon()
+        {
+            var vendas = gerenciador.ObterVendas();
+            var totalVendas = gerenciador.CalcularTotalVendas();
+            var totalJogos = gerenciador.CalcularTotalJogosVendidos();
+            
+            Console.WriteLine($"\n📊 --- ESTATÍSTICAS DE RACCOON CITY ---");
+            Console.WriteLine($"📈 Total de transações: {vendas.Count}");
+            Console.WriteLine($"🎮 Total de jogos vendidos: {totalJogos}");
+            Console.WriteLine($"💰 Valor total em vendas: R$ {totalVendas}");
+            
+            if (vendas.Any())
+            {
+                var vendaMaisCara = vendas.OrderByDescending(v => v.Total).First();
+                var jogoMaisVendido = vendas.GroupBy(v => v.TituloJogo)
+                                           .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                           .First();
+                
+                Console.WriteLine($"🏆 Jogo mais vendido: {jogoMaisVendido.Key}");
+                Console.WriteLine($"   🧟 Survivors: {jogoMaisVendido.Sum(v => v.Quantidade)} units");
+                Console.WriteLine($"💰 Maior venda: {vendaMaisCara.TituloJogo} - R$ {vendaMaisCara.Total}");
+                
+                var vendasClassicos = vendas.Count(v => v.AnoJogo < 2005);
+                var vendasModernos = vendas.Count(v => v.AnoJogo >= 2005);
+                Console.WriteLine($"📀 Jogos clássicos (pré-2005): {vendasClassicos}");
+                Console.WriteLine($"🔥 Jogos modernos (pós-2005): {vendasModernos}");
+            }
+        }
+
+        static void BuscarPorJogo()
+        {
+            Console.Write("\n🔍 Digite o nome do jogo Resident Evil para buscar: ");
+            var termo = Console.ReadLine().ToLower();
+            
+            var vendasFiltradas = gerenciador.ObterVendas()
+                .Where(v => v.TituloJogo.ToLower().Contains(termo))
+                .ToList();
+
+            Console.WriteLine($"\n🎯 --- VENDAS ENCONTRADAS PARA '{termo}' ---");
+            
+            if (!vendasFiltradas.Any())
+            {
+                Console.WriteLine("🧟 Nenhuma venda encontrada. It's a zombie-free zone.");
+                return;
+            }
+
+            foreach (var venda in vendasFiltradas)
+            {
+                Console.WriteLine($"🎮 {venda.TituloJogo} | 🖥️ {venda.Plataforma} | " +
+                                $"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+            }
+            
+            var totalJogo = vendasFiltradas.Sum(v => v.Quantidade);
+            var valorTotalJogo = vendasFiltradas.Sum(v => v.Total);
+            Console.WriteLine($"\n📊 Total para este jogo: {totalJogo} survivors | R$ {valorTotalJogo}");
+        }
+
+        static void RelatorioPorPlataforma()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🎮 --- VENDAS POR PLATAFORMA ---");
+            
+            var porPlataforma = vendas.GroupBy(v => v.Plataforma)
+                                     .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porPlataforma)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = GetEmojiPlataforma(grupo.Key);
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} survivors | R$ {totalValor}");
+            }
+        }
+
+        static void TopJogosMaisVendidos()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🏆 --- TOP RESIDENT EVIL GAMES ---");
+            
+            var topJogos = vendas.GroupBy(v => v.TituloJogo)
+                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                .Take(5);
+            
+            int posicao = 1;
+            foreach (var jogo in topJogos)
+            {
+                var emojiPosicao = posicao == 1 ? "👑" : posicao == 2 ? "🥈" : posicao == 3 ? "🥉" : "🎯";
+                var totalUnidades = jogo.Sum(v => v.Quantidade);
+                var totalValor = jogo.Sum(v => v.Total);
+                var ano = CatalogoResidentEvil.JogosRE.First(j => j.Titulo == jogo.Key).Ano;
+                
+                Console.WriteLine($"{emojiPosicao} {posicao}º - {jogo.Key} ({ano})");
+                Console.WriteLine($"   📦 {totalUnidades} survivors | 💰 R$ {totalValor}");
+                posicao++;
+            }
+        }
+
+        static void RelatorioPorProtagonista()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n👥 --- VENDAS POR PROTAGONISTA ---");
+            
+            var porProtagonista = vendas.GroupBy(v => v.Protagonista)
+                                       .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porProtagonista)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = GetEmojiProtagonista(grupo.Key);
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} units | R$ {totalValor}");
+            }
+        }
+
+        static void AnaliseCronologica()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n📅 --- ANÁLISE CRONOLÓGICA ---");
+            
+            var porAno = vendas.GroupBy(v => v.AnoJogo)
+                              .OrderBy(g => g.Key);
+            
+            foreach (var grupo in porAno)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                Console.WriteLine($"📀 {grupo.Key}: {totalUnidades} units | R$ {totalValor}");
+                
+                foreach (var jogo in grupo.Select(v => v.TituloJogo).Distinct())
+                {
+                    var vendasJogo = grupo.Where(v => v.TituloJogo == jogo).Sum(v => v.Quantidade);
+                    Console.WriteLine($"   🎮 {jogo}: {vendasJogo} units");
+                }
+            }
+        }
+
+        static void RelatorioUmbrella()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n☣️ --- RELATÓRIO CORPORAÇÃO UMBRELLA ---");
+            Console.WriteLine("🔒 CLASSIFIED: UMBRELLA CORPORATION INTERNAL REPORT");
+            
+            var totalUnits = vendas.Sum(v => v.Quantidade);
+            var totalRevenue = vendas.Sum(v => v.Total);
+            var survivalGames = vendas.Count(v => v.Categoria.Contains("Survival"));
+            var actionGames = vendas.Count(v => v.Categoria.Contains("Action"));
+            var remakeGames = vendas.Count(v => v.Categoria.Contains("Remake"));
+            
+            Console.WriteLine($"📊 Total T-Virus Units Distributed: {totalUnits}");
+            Console.WriteLine($"💰 Total Revenue: R$ {totalRevenue}");
+            Console.WriteLine($"🧟 Survival Horror Titles: {survivalGames}");
+            Console.WriteLine($"🔫 Action Horror Titles: {actionGames}");
+            Console.WriteLine($"🔄 Remake Titles: {remakeGames}");
+            
+            var mostPopularProtagonist = vendas.GroupBy(v => v.Protagonista)
+                                              .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                              .FirstOrDefault();
+            
+            if (mostPopularProtagonist != null)
+            {
+                Console.WriteLine($"👥 Most Effective Agent: {mostPopularProtagonist.Key}");
+            }
+            
+            Console.WriteLine("☣️ END REPORT - UMBRELLA CORPORATION WILL PREVAIL");
+        }
+
+        static string GetEmojiPlataforma(string plataforma)
+        {
+            return plataforma switch
+            {
+                string p when p.Contains("PS") => "🎮",
+                string p when p.Contains("Xbox") => "⚡",
+                "PC" => "🖥️",
+                "Switch" => "🎯",
+                "GameCube" => "🎲",
+                "Wii" => "🏓",
+                "VR" => "🥽",
+                _ => "📀"
+            };
+        }
+
+        static string GetEmojiProtagonista(string protagonista)
+        {
+            return protagonista switch
+            {
+                string p when p.Contains("Chris") => "💪",
+                string p when p.Contains("Jill") => "🔑",
+                string p when p.Contains("Leon") => "💼",
+                string p when p.Contains("Claire") => "🏍️",
+                string p when p.Contains("Wesker") => "😎",
+                string p when p.Contains("Ethan") => "✋",
+                string p when p.Contains("Rebecca") => "💊",
+                "Vários" => "👥",
+                _ => "🎯"
+            };
+        }
+    }
+}
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace SilentHillVendas
+{
+    public class VendaSilentHill
+    {
+        public int Id { get; set; }
+        public string TituloJogo { get; set; }
+        public int AnoJogo { get; set; }
+        public string Plataforma { get; set; }
+        public string Protagonista { get; set; }
+        public string TipoHorror { get; set; } // Psychological, Survival, Action
+        public string Localizacao { get; set; } // Silent Hill, Ashfield, etc.
+        public string Edicao { get; set; } // Standard, Special, Collector's
+        public decimal Preco { get; set; }
+        public int Quantidade { get; set; }
+        public DateTime DataVenda { get; set; }
+        public string TipoMidia { get; set; } // Física ou Digital
+        public bool IncluiConteudoExtra { get; set; }
+        public string Classificacao { get; set; }
+        public string EstadoJogo { get; set; } // Novo, Usado, Colecionador
+        public decimal Total => Preco * Quantidade;
+    }
+
+    public class CatalogoSilentHill
+    {
+        public static readonly List<(string Titulo, int Ano, string Protagonista, string Localizacao, string TipoHorror)> JogosSH = new()
+        {
+            ("Silent Hill (1999)", 1999, "Harry Mason", "Silent Hill", "Psychological"),
+            ("Silent Hill 2 (2001)", 2001, "James Sunderland", "Silent Hill", "Psychological"),
+            ("Silent Hill 3 (2003)", 2003, "Heather Mason", "Silent Hill", "Survival"),
+            ("Silent Hill 4: The Room (2004)", 2004, "Henry Townshend", "Ashfield", "Psychological"),
+            ("Silent Hill: Origins (2007)", 2007, "Travis Grady", "Silent Hill", "Survival"),
+            ("Silent Hill: Homecoming (2008)", 2008, "Alex Shepherd", "Shepherd's Glen", "Action"),
+            ("Silent Hill: Shattered Memories (2009)", 2009, "Harry Mason", "Silent Hill", "Psychological"),
+            ("Silent Hill: Downpour (2012)", 2012, "Murphy Pendleton", "Silent Hill", "Survival"),
+            ("Silent Hill: Book of Memories (2012)", 2012, "Vários", "Silent Hill", "Action"),
+            ("P.T. (Playable Teaser) (2014)", 2014, "Protagonista", "Casa Assombrada", "Psychological"),
+            ("Silent Hill: The Arcade (2007)", 2007, "Vários", "Silent Hill", "Action"),
+            ("Silent Hill: Orphan (2009)", 2009, "Vários", "Silent Hill", "Survival"),
+            ("Silent Hill HD Collection (2012)", 2012, "Vários", "Silent Hill", "Collection")
+        };
+
+        public static readonly List<string> PlataformasSH = new()
+        {
+            "PS1", "PS2", "PS3", "PS4", "PS5", "Xbox", "Xbox 360", "Xbox One",
+            "PSP", "PS Vita", "Wii", "PC", "Arcade", "Mobile"
+        };
+
+        public static readonly List<string> Edicoes = new()
+        {
+            "Standard", "Special Edition", "Collector's Edition", "Limited Edition",
+            "Greatest Hits", "Platinum", "Digital Deluxe"
+        };
+
+        public static readonly List<string> EstadosJogo = new()
+        {
+            "Novo", "Usado - Excelente", "Usado - Bom", "Usado - Regular",
+            "Colecionador - Lacrado", "Colecionador - Com promoções"
+        };
+
+        public static readonly Dictionary<string, string> CriaturasIconicas = new()
+        {
+            {"Silent Hill (1999)", "Air Screamer/Gray Child"},
+            {"Silent Hill 2 (2001)", "Pyramid Head/Bubble Head Nurse"},
+            {"Silent Hill 3 (2003)", "Closer/Missionary"},
+            {"Silent Hill 4: The Room (2004)", "Twin Victims/Walter Sullivan"},
+            {"Silent Hill: Origins (2007)", "Carrion/Butcher"},
+            {"Silent Hill: Homecoming (2008)", "Siam/Schism"},
+            {"Silent Hill: Shattered Memories (2009)", "Raw Shocks"},
+            {"Silent Hill: Downpour (2012)", "The Bogeyman/Jailer"}
+        };
+
+        public static readonly Dictionary<string, string> Dimensoes = new()
+        {
+            {"Silent Hill (1999)", "Mundo Normal/Outro Mundo/Nowhere"},
+            {"Silent Hill 2 (2001)", "Mundo Normal/Otherworld"},
+            {"Silent Hill 3 (2003)", "Mundo Normal/Otherworld"},
+            {"Silent Hill 4: The Room (2004)", "O Quarto/Mundos de Pesadelo"},
+            {"Silent Hill: Shattered Memories (2009)", "Mundo Normal/Nightmare"}
+        };
+    }
+
+    public class GerenciadorVendasSH
+    {
+        private List<VendaSilentHill> vendas;
+        private string arquivoDados = "vendas_silent_hill.json";
+        private int proximoId = 1;
+
+        public GerenciadorVendasSH()
+        {
+            CarregarVendas();
+        }
+
+        private void CarregarVendas()
+        {
+            if (File.Exists(arquivoDados))
+            {
+                try
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<VendaSilentHill>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                    Console.WriteLine($"🔦 Dados carregados: {vendas.Count} vendas encontradas na névoa.");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"📻 Erro ao carregar dados: {ex.Message}");
+                    vendas = new List<VendaSilentHill>();
+                }
+            }
+            else
+            {
+                vendas = new List<VendaSilentHill>();
+                Console.WriteLine("📁 Nenhum arquivo de dados encontrado. Iniciando novo relatório da cidade.");
+            }
+        }
+
+        private void SalvarVendas()
+        {
+            try
+            {
+                var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(arquivoDados, json);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"📻 Erro ao salvar dados: {ex.Message}");
+            }
+        }
+
+        public void AdicionarVenda(VendaSilentHill venda)
+        {
+            venda.Id = proximoId++;
+            venda.DataVenda = DateTime.Now;
+            vendas.Add(venda);
+            SalvarVendas();
+        }
+
+        public List<VendaSilentHill> ObterVendas() => vendas;
+        
+        public decimal CalcularTotalVendas() => vendas.Sum(v => v.Total);
+        
+        public int CalcularTotalJogosVendidos() => vendas.Sum(v => v.Quantidade);
+    }
+
+    class Program
+    {
+        private static GerenciadorVendasSH gerenciador = new GerenciadorVendasSH();
+
+        static void Main(string[] args)
+        {
+            Console.WriteLine("🔦 === SISTEMA DE VENDAS - SILENT HILL COLLECTION === 🔦");
+            Console.WriteLine("🌫️  For me, it's always like this... in the fog.\n");
+            
+            while (true)
+            {
+                ExibirMenu();
+                var opcao = Console.ReadLine();
+
+                switch (opcao)
+                {
+                    case "1":
+                        AdicionarVenda();
+                        break;
+                    case "2":
+                        ListarVendas();
+                        break;
+                    case "3":
+                        ExibirEstatisticasCidade();
+                        break;
+                    case "4":
+                        BuscarPorJogo();
+                        break;
+                    case "5":
+                        RelatorioPorPlataforma();
+                        break;
+                    case "6":
+                        TopJogosMaisVendidos();
+                        break;
+                    case "7":
+                        AnalisePsicologica();
+                        break;
+                    case "8":
+                        RelatorioOtherworld();
+                        break;
+                    case "9":
+                        MapaCriaturas();
+                        break;
+                    case "10":
+                        Console.WriteLine("🚪 Saindo do sistema... The truth is always within you.");
+                        return;
+                    default:
+                        Console.WriteLine("❌ Opção inválida! Something is wrong here...");
+                        break;
+                }
+            }
+        }
+
+        static void ExibirMenu()
+        {
+            Console.WriteLine("\n📋 --- MENU RADIO ---");
+            Console.WriteLine("1 ➕ Adicionar Venda");
+            Console.WriteLine("2 📄 Listar Todas as Vendas");
+            Console.WriteLine("3 📊 Estatísticas da Cidade");
+            Console.WriteLine("4 🔍 Buscar por Jogo");
+            Console.WriteLine("5 🎮 Relatório por Plataforma");
+            Console.WriteLine("6 🏆 Top Jogos Mais Vendidos");
+            Console.WriteLine("7 🧠 Análise Psicológica");
+            Console.WriteLine("8 🔴 Relatório Otherworld");
+            Console.WriteLine("9 🎭 Mapa de Criaturas");
+            Console.WriteLine("10 🚪 Sair");
+            Console.Write("👉 Escolha uma opção: ");
+        }
+
+        static void AdicionarVenda()
+        {
+            try
+            {
+                Console.WriteLine("\n🎯 --- NOVA VENDA SILENT HILL ---");
+                
+                var venda = new VendaSilentHill();
+                
+                // Selecionar jogo
+                Console.WriteLine("\n🎮 Jogos Silent Hill disponíveis:");
+                for (int i = 0; i < CatalogoSilentHill.JogosSH.Count; i++)
+                {
+                    var jogo = CatalogoSilentHill.JogosSH[i];
+                    Console.WriteLine($"{i + 1}. {jogo.Titulo} - {jogo.Protagonista}");
+                }
+                Console.Write("Selecione o número do jogo: ");
+                var jogoIndex = int.Parse(Console.ReadLine()) - 1;
+                var jogoSelecionado = CatalogoSilentHill.JogosSH[jogoIndex];
+                venda.TituloJogo = jogoSelecionado.Titulo;
+                venda.AnoJogo = jogoSelecionado.Ano;
+                venda.Protagonista = jogoSelecionado.Protagonista;
+                venda.Localizacao = jogoSelecionado.Localizacao;
+                venda.TipoHorror = jogoSelecionado.TipoHorror;
+                
+                // Selecionar plataforma
+                Console.WriteLine("\n🖥️ Plataformas disponíveis:");
+                for (int i = 0; i < CatalogoSilentHill.PlataformasSH.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoSilentHill.PlataformasSH[i]}");
+                }
+                Console.Write("Selecione o número da plataforma: ");
+                var plataformaIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Plataforma = CatalogoSilentHill.PlataformasSH[plataformaIndex];
+                
+                // Selecionar edição
+                Console.WriteLine("\n💎 Edições disponíveis:");
+                for (int i = 0; i < CatalogoSilentHill.Edicoes.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoSilentHill.Edicoes[i]}");
+                }
+                Console.Write("Selecione o número da edição: ");
+                var edicaoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.Edicao = CatalogoSilentHill.Edicoes[edicaoIndex];
+                
+                // Selecionar estado do jogo
+                Console.WriteLine("\n🏷️ Estado do jogo:");
+                for (int i = 0; i < CatalogoSilentHill.EstadosJogo.Count; i++)
+                {
+                    Console.WriteLine($"{i + 1}. {CatalogoSilentHill.EstadosJogo[i]}");
+                }
+                Console.Write("Selecione o número do estado: ");
+                var estadoIndex = int.Parse(Console.ReadLine()) - 1;
+                venda.EstadoJogo = CatalogoSilentHill.EstadosJogo[estadoIndex];
+                
+                Console.Write("💲 Preço: R$ ");
+                venda.Preco = decimal.Parse(Console.ReadLine());
+                
+                Console.Write("📦 Quantidade de unidades: ");
+                venda.Quantidade = int.Parse(Console.ReadLine());
+                
+                Console.Write("💿 Tipo de mídia (Física/Digital): ");
+                venda.TipoMidia = Console.ReadLine();
+                
+                Console.Write("🎁 Inclui conteúdo extra? (S/N): ");
+                venda.IncluiConteudoExtra = Console.ReadLine().ToLower() == "s";
+                
+                venda.Classificacao = "Mature";
+
+                gerenciador.AdicionarVenda(venda);
+                Console.WriteLine($"\n✅ Venda de {venda.TituloJogo} registrada!");
+                Console.WriteLine("🌫️  The fog is getting thicker...");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"📻 Erro ao adicionar venda: {ex.Message}");
+            }
+        }
+
+        static void ListarVendas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine("\n📄 --- RELATÓRIO DE VENDAS - TURIST INFORMATION ---");
+            
+            if (!vendas.Any())
+            {
+                Console.WriteLine("📭 Nenhuma venda registrada. The streets are empty.");
+                return;
+            }
+
+            foreach (var venda in vendas)
+            {
+                var emojiExtra = venda.IncluiConteudoExtra ? "🎁" : "";
+                var emojiMidia = venda.TipoMidia.ToLower() == "digital" ? "📱" : "💿";
+                var emojiHorror = venda.TipoHorror.Contains("Psychological") ? "🧠" : 
+                                 venda.TipoHorror.Contains("Survival") ? "🔦" : "🔫";
+                var emojiEstado = GetEmojiEstado(venda.EstadoJogo);
+                
+                Console.WriteLine($"\n🆔 ID: {venda.Id}");
+                Console.WriteLine($"🎮 {venda.TituloJogo}");
+                Console.WriteLine($"👤 {venda.Protagonista} | 🏙️ {venda.Localizacao}");
+                Console.WriteLine($"{emojiHorror} {venda.TipoHorror} | {emojiEstado} {venda.EstadoJogo}");
+                Console.WriteLine($"🖥️ {venda.Plataforma} | 💎 {venda.Edicao} {emojiExtra}");
+                Console.WriteLine($"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                Console.WriteLine($"📦 {venda.TipoMidia} {emojiMidia} | 🔞 {venda.Classificacao}");
+                Console.WriteLine($"📅 Data: {venda.DataVenda:dd/MM/yyyy HH:mm}");
+                Console.WriteLine("─".PadRight(70, '─'));
+            }
+        }
+
+        static void ExibirEstatisticasCidade()
+        {
+            var vendas = gerenciador.ObterVendas();
+            var totalVendas = gerenciador.CalcularTotalVendas();
+            var totalJogos = gerenciador.CalcularTotalJogosVendidos();
+            
+            Console.WriteLine($"\n📊 --- ESTATÍSTICAS DE SILENT HILL ---");
+            Console.WriteLine($"📈 Total de transações: {vendas.Count}");
+            Console.WriteLine($"🎮 Total de jogos vendidos: {totalJogos}");
+            Console.WriteLine($"💰 Valor total em vendas: R$ {totalVendas}");
+            
+            if (vendas.Any())
+            {
+                var vendaMaisCara = vendas.OrderByDescending(v => v.Total).First();
+                var jogoMaisVendido = vendas.GroupBy(v => v.TituloJogo)
+                                           .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                           .First();
+                
+                Console.WriteLine($"🏆 Jogo mais vendido: {jogoMaisVendido.Key}");
+                Console.WriteLine($"   👥 Lost souls found: {jogoMaisVendido.Sum(v => v.Quantidade)} units");
+                Console.WriteLine($"💰 Maior venda: {vendaMaisCara.TituloJogo} - R$ {vendaMaisCara.Total}");
+                
+                var vendasTeamSilent = vendas.Count(v => v.AnoJogo <= 2004);
+                var vendasPosTeamSilent = vendas.Count(v => v.AnoJogo > 2004);
+                Console.WriteLine($"🎭 Era Team Silent (1999-2004): {vendasTeamSilent}");
+                Console.WriteLine($"🔦 Pós Team Silent (2005+): {vendasPosTeamSilent}");
+            }
+        }
+
+        static void BuscarPorJogo()
+        {
+            Console.Write("\n🔍 Digite o nome do jogo Silent Hill para buscar: ");
+            var termo = Console.ReadLine().ToLower();
+            
+            var vendasFiltradas = gerenciador.ObterVendas()
+                .Where(v => v.TituloJogo.ToLower().Contains(termo))
+                .ToList();
+
+            Console.WriteLine($"\n🎯 --- VENDAS ENCONTRADAS PARA '{termo}' ---");
+            
+            if (!vendasFiltradas.Any())
+            {
+                Console.WriteLine("🌫️  Nenhuma venda encontrada na névoa.");
+                return;
+            }
+
+            foreach (var venda in vendasFiltradas)
+            {
+                var criatura = CatalogoSilentHill.CriaturasIconicas.ContainsKey(venda.TituloJogo) 
+                    ? CatalogoSilentHill.CriaturasIconicas[venda.TituloJogo] 
+                    : "Unknown";
+                
+                Console.WriteLine($"🎮 {venda.TituloJogo} | 👤 {venda.Protagonista}");
+                Console.WriteLine($"   🎭 {criatura} | 🖥️ {venda.Plataforma}");
+                Console.WriteLine($"   💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+            }
+            
+            var totalJogo = vendasFiltradas.Sum(v => v.Quantidade);
+            var valorTotalJogo = vendasFiltradas.Sum(v => v.Total);
+            Console.WriteLine($"\n📊 Total para este jogo: {totalJogo} lost souls | R$ {valorTotalJogo}");
+        }
+
+        static void RelatorioPorPlataforma()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🎮 --- VENDAS POR PLATAFORMA ---");
+            
+            var porPlataforma = vendas.GroupBy(v => v.Plataforma)
+                                     .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porPlataforma)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = GetEmojiPlataforma(grupo.Key);
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} souls | R$ {totalValor}");
+            }
+        }
+
+        static void TopJogosMaisVendidos()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🏆 --- TOP SILENT HILL GAMES ---");
+            
+            var topJogos = vendas.GroupBy(v => v.TituloJogo)
+                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                .Take(5);
+            
+            int posicao = 1;
+            foreach (var jogo in topJogos)
+            {
+                var emojiPosicao = posicao == 1 ? "👑" : posicao == 2 ? "🥈" : posicao == 3 ? "🥉" : "🎯";
+                var totalUnidades = jogo.Sum(v => v.Quantidade);
+                var totalValor = jogo.Sum(v => v.Total);
+                var ano = CatalogoSilentHill.JogosSH.First(j => j.Titulo == jogo.Key).Ano;
+                var protagonista = CatalogoSilentHill.JogosSH.First(j => j.Titulo == jogo.Key).Protagonista;
+                
+                Console.WriteLine($"{emojiPosicao} {posicao}º - {jogo.Key}");
+                Console.WriteLine($"   👤 {protagonista} | 📀 {ano}");
+                Console.WriteLine($"   📦 {totalUnidades} souls | 💰 R$ {totalValor}");
+                posicao++;
+            }
+        }
+
+        static void AnalisePsicologica()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🧠 --- ANÁLISE PSICOLÓGICA DA SÉRIE ---");
+            
+            var porTipoHorror = vendas.GroupBy(v => v.TipoHorror)
+                                     .OrderByDescending(g => g.Sum(v => v.Quantidade));
+            
+            foreach (var grupo in porTipoHorror)
+            {
+                var totalUnidades = grupo.Sum(v => v.Quantidade);
+                var totalValor = grupo.Sum(v => v.Total);
+                var emoji = grupo.Key.Contains("Psychological") ? "🧠" : 
+                           grupo.Key.Contains("Survival") ? "🔦" : "🔫";
+                Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} units | R$ {totalValor}");
+                
+                var jogosNoGrupo = grupo.Select(v => v.TituloJogo).Distinct();
+                foreach (var jogo in jogosNoGrupo)
+                {
+                    var vendasJogo = grupo.Where(v => v.TituloJogo == jogo).Sum(v => v.Quantidade);
+                    Console.WriteLine($"   🎮 {jogo}: {vendasJogo} units");
+                }
+            }
+        }
+
+        static void RelatorioOtherworld()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🔴 --- RELATÓRIO OTHERWORLD ---");
+            Console.WriteLine("📻 WARNING: STATIC NOISE DETECTED");
+            
+            var totalSouls = vendas.Sum(v => v.Quantidade);
+            var totalRevenue = vendas.Sum(v => v.Total);
+            var psychologicalGames = vendas.Count(v => v.TipoHorror.Contains("Psychological"));
+            var survivalGames = vendas.Count(v => v.TipoHorror.Contains("Survival"));
+            var actionGames = vendas.Count(v => v.TipoHorror.Contains("Action"));
+            
+            Console.WriteLine($"📊 Total Souls in Transit: {totalSouls}");
+            Console.WriteLine($"💰 Otherworld Revenue: R$ {totalRevenue}");
+            Console.WriteLine($"🧠 Psychological Horror Titles: {psychologicalGames}");
+            Console.WriteLine($"🔦 Survival Horror Titles: {survivalGames}");
+            Console.WriteLine($"🔫 Action Horror Titles: {actionGames}");
+            
+            var mostTormentedProtagonist = vendas.GroupBy(v => v.Protagonista)
+                                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                                .FirstOrDefault();
+            
+            if (mostTormentedProtagonist != null)
+            {
+                Console.WriteLine($"👤 Most Tormented Soul: {mostTormentedProtagonist.Key}");
+            }
+            
+            var classicEraSales = vendas.Where(v => v.AnoJogo <= 2003).Sum(v => v.Quantidade);
+            var modernEraSales = vendas.Where(v => v.AnoJogo > 2003).Sum(v => v.Quantidade);
+            
+            Console.WriteLine($"🎭 Classic Era (1999-2003): {classicEraSales} souls");
+            Console.WriteLine($"🔦 Modern Era (2004+): {modernEraSales} souls");
+            Console.WriteLine("📻 END TRANSMISSION - THE NIGHTMARE IS NOT OVER");
+        }
+
+        static void MapaCriaturas()
+        {
+            var vendas = gerenciador.ObterVendas();
+            
+            Console.WriteLine($"\n🎭 --- MAPA DE CRIATURAS ICÔNICAS ---");
+            
+            foreach (var venda in vendas.GroupBy(v => v.TituloJogo))
+            {
+                var jogo = venda.Key;
+                if (CatalogoSilentHill.CriaturasIconicas.ContainsKey(jogo))
+                {
+                    var criatura = CatalogoSilentHill.CriaturasIconicas[jogo];
+                    var totalVendas = venda.Sum(v => v.Quantidade);
+                    var dimensao = CatalogoSilentHill.Dimensoes.ContainsKey(jogo) 
+                        ? CatalogoSilentHill.Dimensoes[jogo] 
+                        : "Unknown Dimension";
+                    
+                    Console.WriteLine($"🎮 {jogo}");
+                    Console.WriteLine($"   🎭 {criatura}");
+                    Console.WriteLine($"   🌐 {dimensao}");
+                    Console.WriteLine($"   📦 Units Sold: {totalVendas}");
+                    Console.WriteLine();
+                }
+            }
+        }
+
+        static string GetEmojiPlataforma(string plataforma)
+        {
+            return plataforma switch
+            {
+                string p when p.Contains("PS") => "🎮",
+                "Xbox" or "Xbox 360" or "Xbox One" => "⚡",
+                "PC" => "🖥️",
+                "PSP" => "📱",
+                "PS Vita" => "🎯",
+                "Wii" => "🏓",
+                "Arcade" => "🕹️",
+                _ => "📀"
+            };
+        }
+
+        static string GetEmojiEstado(string estado)
+        {
+            return estado switch
+            {
+                string e when e.Contains("Novo") => "✨",
+                string e when e.Contains("Excelente") => "⭐",
+                string e when e.Contains("Bom") => "👍",
+                string e when e.Contains("Regular") => "➖",
+                string e when e.Contains("Colecionador") => "💎",
+                string e when e.Contains("Lacrado") => "🔒",
+                _ => "🏷️"
+            };
+        }
+    }
+}
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace SonicVendas
+{
+    public class VendaSonic
+    {
+        public int Id { get; set; }
+        public string TituloJogo { get; set; }
+        public int AnoJogo { get; set; }
+        public string Plataforma { get; set; }
+        public string Era { get; set; } // Classic, Dreamcast, Modern
+        public string PersonagemPrincipal { get; set; }
+        public string VilaoPrincipal { get; set; }
+        public string TipoJogo { get; set; } // Platform, Racing, Adventure
+        public string Edicao { get; set; }
+        public decimal Preco { get; set; }
+        public int Quantidade { get; set; }
+        public DateTime DataVenda { get; set; }
+        public string TipoMidia { get; set; }
+        public bool IncluiDLC { get; set; }
+        public bool EdicaoEspecial { get; set; }
+        public string Classificacao { get; set; }
+        public decimal Total => Preco * Quantidade;
+    }
+
+    public class CatalogoSonic
+    {
+        public static readonly List<(string Titulo, int Ano, string Personagem, string Vilao, string Tipo, string Era)> JogosSonic = new()
+        {
+            // Era Clássica
+            ("Sonic The Hedgehog (1991)", 1991, "Sonic", "Dr. Eggman", "Platform", "Classic"),
+            ("Sonic The Hedgehog 2 (1992)", 1992, "Sonic & Tails", "Dr. Eggman", "Platform", "Classic"),
+            ("Sonic CD (1993)", 1993, "Sonic", "Dr. Eggman & Metal Sonic", "Platform", "Classic"),
+            ("Sonic The Hedgehog 3 & Knuckles (1994)", 1994, "Sonic/Tails/Knuckles", "Dr. Eggman", "Platform", "Classic"),
+            ("Sonic Spinball (1993)", 1993, "Sonic", "Dr. Eggman", "Pinball", "Classic"),
+            ("Dr. Robotnik's Mean Bean Machine (1993)", 1993, "Various", "Dr. Eggman", "Puzzle", "Classic"),
+            
+            // Era 32-bit
+            ("Sonic 3D Blast (1996)", 1996, "Sonic", "Dr. Eggman", "Isometric", "32-bit"),
+            ("Sonic R (1997)", 1997, "Sonic & Friends", "Dr. Eggman", "Racing", "32-bit"),
+            
+            // Era Dreamcast
+            ("Sonic Adventure (1998)", 1998, "Sonic & Friends", "Chaos", "Adventure", "Dreamcast"),
+            ("Sonic Adventure 2 (2001)", 2001, "Sonic & Shadow", "Dr. Eggman", "Adventure", "Dreamcast"),
+            ("Sonic Heroes (2003)", 2003, "Team Sonic/Dark/Rose/Chaotix", "Metal Sonic", "Adventure", "Dreamcast"),
+            
+            // Era Moderna
+            ("Sonic The Hedgehog (2006)", 2006, "Sonic & Silver", "Solaris", "Adventure", "Modern"),
+            ("Sonic Unleashed (2008)", 2008, "Sonic", "Dark Gaia", "Platform", "Modern"),
+            ("Sonic Colors (2010)", 2010, "Sonic", "Dr. Eggman", "Platform", "Modern"),
+            ("Sonic Generations (2011)", 2011, "Classic & Modern Sonic", "Time Eater", "Platform", "Modern"),
+            ("Sonic Lost World (2013)", 2013, "Sonic", "Deadly Six", "Platform", "Modern"),
+            ("Sonic Forces (2017)", 2017, "Sonic & Custom Hero", "Infinite", "Platform", "Modern"),
+            ("Sonic Frontiers (2022)", 2022, "Sonic", "The End", "Open Zone", "Modern"),
+            
+            // Spin-offs e Racing
+            ("Sonic & Sega All-Stars Racing (2010)", 2010, "Sonic & Sega Cast", "Various", "Racing", "Modern"),
+            ("Sonic & All-Stars Racing Transformed (2012)", 2012, "Sonic & Sega Cast", "Various", "Racing", "Modern"),
+            ("Team Sonic Racing (2019)", 2019, "Team Sonic", "Dodongo", "Racing", "Modern"),
+            ("Sonic Mania (2017)", 2017, "Sonic/Tails/Knuckles", "Dr. Eggman & Hard Boiled Heavies", "Platform", "Modern"),
+            ("Sonic Origins (2022)", 2022, "Sonic & Friends", "Dr. Eggman", "Compilation", "Modern")
+        };
+
+        public static readonly List<string> PlataformasSonic = new()
+        {
+            "Mega Drive/Genesis", "Sega CD", "Sega Saturn", "Dreamcast", "Game Gear",
+            "PS2", "PS3", "PS4", "PS5", "Xbox", "Xbox 360", "Xbox One", "Xbox Series X/S",
+            "Nintendo GameCube", "Wii", "Wii U", "Switch", "PC", "Mobile", "Arcade"
+        };
+
+        public static readonly List<string> Edicoes = new()
+        {
+            "Standard", "Digital Deluxe", "Collector's Edition", "Anniversary Edition",
+            "Special Edition", "Greatest Hits", "Platinum", "Sonic Origins Plus"
+        };
+
+        public static readonly List<string> Personagens = new()
+        {
+            "Sonic The Hedgehog", "Miles Tails Prower", "Knuckles The Echidna",
+            "Amy Rose", "Shadow The Hedgehog", "Silver The Hedgehog", 
+            "Blaze The Cat", "Cream The Rabbit", "Vector The Crocodile",
+            "Espio The Chameleon", "Charmy Bee", "Dr. Eggman", "Metal Sonic",
+            "Multiple Characters"
+        };
+
+        public static readonly Dictionary<string, string> ZonasIconicas = new()
+        {
+            {"Sonic The Hedgehog (1991)", "Green Hill Zone"},
+            {"Sonic The Hedgehog 2 (1992)", "Chemical Plant Zone"},
+            {"Sonic CD (1993)", "Palmtree Panic Zone"},
+            {"Sonic The Hedgehog 3 & Knuckles (1994)", "Angel Island Zone"},
+            {"Sonic Adventure (1998)", "Station Square"},
+            {"Sonic Adventure 2 (2001)", "City Escape"},
+            {"Sonic Heroes (2003)", "Seaside Hill"},
+            {"Sonic Generations (2011)", "All Classic Zones Remastered"},
+            {"Sonic Mania (2017)", "Studiopolis Zone"}
+        };
+    }
+
+    public class GerenciadorVendasSonic
+    {
+        private List<VendaSonic> vendas;
+        private string arquivoDados = "vendas_sonic.json";
+        private int proximoId = 1;
+
+        public GerenciadorVendasSonic()
+        {
+            CarregarVendas();
+        }
+
+        private void CarregarVendas()
+        {
+            if (File.Exists(arquivoDados))
+            {
+                try
+                {
+                    var json = File.ReadAllText(arquivoDados);
+                    vendas = JsonSerializer.Deserialize<List<VendaSonic>>(json);
+                    proximoId = vendas.Any() ? vendas.Max(v => v.Id) + 1 : 1;
+                    Console.WriteLine($"🌀 Dados carregados: {vendas.Count} vendas encontradas. You're too slow!");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"💥 Erro ao carregar dados: {ex.Message}");
+                    vendas = new List<VendaSonic>();
+                }
+            }
+            else
+            {
+                vendas = new List<VendaSonic>();
+                Console.WriteLine("📁 Nenhum arquivo de dados encontrado. Way past cool! Iniciando novo sistema.");
+            }
+        }
+
+        private void SalvarVendas()
+        {
+            try
+                {
+                    var json = JsonSerializer.Serialize(vendas, new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(arquivoDados, json);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"💥 Erro ao salvar dados: {ex.Message}");
+                }
+            }
+
+            public void AdicionarVenda(VendaSonic venda)
+            {
+                venda.Id = proximoId++;
+                venda.DataVenda = DateTime.Now;
+                vendas.Add(venda);
+                SalvarVendas();
+            }
+
+            public List<VendaSonic> ObterVendas() => vendas;
+            
+            public decimal CalcularTotalVendas() => vendas.Sum(v => v.Total);
+            
+            public int CalcularTotalJogosVendidos() => vendas.Sum(v => v.Quantidade);
+        }
+
+        class Program
+        {
+            private static GerenciadorVendasSonic gerenciador = new GerenciadorVendasSonic();
+
+            static void Main(string[] args)
+            {
+                Console.WriteLine("🌀 === SISTEMA DE VENDAS - SONIC THE HEDGEHOG COLLECTION === 🌀");
+                Console.WriteLine("💨 Gotta go fast! Let's manage those sales!\n");
+                
+                while (true)
+                {
+                    ExibirMenu();
+                    var opcao = Console.ReadLine();
+
+                    switch (opcao)
+                    {
+                        case "1":
+                            AdicionarVenda();
+                            break;
+                        case "2":
+                            ListarVendas();
+                            break;
+                        case "3":
+                            ExibirEstatisticasGreenHill();
+                            break;
+                        case "4":
+                            BuscarPorJogo();
+                            break;
+                        case "5":
+                            RelatorioPorPlataforma();
+                            break;
+                        case "6":
+                            TopJogosMaisVendidos();
+                            break;
+                        case "7":
+                            AnalisePorEra();
+                            break;
+                        case "8":
+                            RelatorioChaosEmeralds();
+                            break;
+                        case "9":
+                            MapaZonasIconicas();
+                            break;
+                        case "10":
+                            Console.WriteLine("🚪 Saindo do sistema... Catch you later!");
+                            return;
+                        default:
+                            Console.WriteLine("❌ Opção inválida! You're too slow!");
+                            break;
+                    }
+                }
+            }
+
+            static void ExibirMenu()
+            {
+                Console.WriteLine("\n📋 --- MENU SONIC ---");
+                Console.WriteLine("1 ➕ Adicionar Venda");
+                Console.WriteLine("2 📄 Listar Todas as Vendas");
+                Console.WriteLine("3 📊 Estatísticas Green Hill");
+                Console.WriteLine("4 🔍 Buscar por Jogo");
+                Console.WriteLine("5 🎮 Relatório por Plataforma");
+                Console.WriteLine("6 🏆 Top Jogos Mais Vendidos");
+                Console.WriteLine("7 📅 Análise por Era");
+                Console.WriteLine("8 💎 Relatório Chaos Emeralds");
+                Console.WriteLine("9 🗺️ Mapa de Zonas Icônicas");
+                Console.WriteLine("10 🚪 Sair");
+                Console.Write("👉 Escolha uma opção: ");
+            }
+
+            static void AdicionarVenda()
+            {
+                try
+                {
+                    Console.WriteLine("\n🎯 --- NOVA VENDA SONIC ---");
+                    
+                    var venda = new VendaSonic();
+                    
+                    // Selecionar jogo
+                    Console.WriteLine("\n🎮 Jogos Sonic disponíveis:");
+                    for (int i = 0; i < CatalogoSonic.JogosSonic.Count; i++)
+                    {
+                        var jogo = CatalogoSonic.JogosSonic[i];
+                        var emojiEra = GetEmojiEra(jogo.Era);
+                        Console.WriteLine($"{i + 1}. {emojiEra} {jogo.Titulo}");
+                    }
+                    Console.Write("Selecione o número do jogo: ");
+                    var jogoIndex = int.Parse(Console.ReadLine()) - 1;
+                    var jogoSelecionado = CatalogoSonic.JogosSonic[jogoIndex];
+                    venda.TituloJogo = jogoSelecionado.Titulo;
+                    venda.AnoJogo = jogoSelecionado.Ano;
+                    venda.PersonagemPrincipal = jogoSelecionado.Personagem;
+                    venda.VilaoPrincipal = jogoSelecionado.Vilao;
+                    venda.TipoJogo = jogoSelecionado.Tipo;
+                    venda.Era = jogoSelecionado.Era;
+                    
+                    // Selecionar plataforma
+                    Console.WriteLine("\n🖥️ Plataformas disponíveis:");
+                    for (int i = 0; i < CatalogoSonic.PlataformasSonic.Count; i++)
+                    {
+                        Console.WriteLine($"{i + 1}. {CatalogoSonic.PlataformasSonic[i]}");
+                    }
+                    Console.Write("Selecione o número da plataforma: ");
+                    var plataformaIndex = int.Parse(Console.ReadLine()) - 1;
+                    venda.Plataforma = CatalogoSonic.PlataformasSonic[plataformaIndex];
+                    
+                    // Selecionar edição
+                    Console.WriteLine("\n💎 Edições disponíveis:");
+                    for (int i = 0; i < CatalogoSonic.Edicoes.Count; i++)
+                    {
+                        Console.WriteLine($"{i + 1}. {CatalogoSonic.Edicoes[i]}");
+                    }
+                    Console.Write("Selecione o número da edição: ");
+                    var edicaoIndex = int.Parse(Console.ReadLine()) - 1;
+                    venda.Edicao = CatalogoSonic.Edicoes[edicaoIndex];
+                    
+                    Console.Write("💲 Preço: R$ ");
+                    venda.Preco = decimal.Parse(Console.ReadLine());
+                    
+                    Console.Write("📦 Quantidade de unidades: ");
+                    venda.Quantidade = int.Parse(Console.ReadLine());
+                    
+                    Console.Write("💿 Tipo de mídia (Física/Digital): ");
+                    venda.TipoMidia = Console.ReadLine();
+                    
+                    Console.Write("🔄 Inclui DLC? (S/N): ");
+                    venda.IncluiDLC = Console.ReadLine().ToLower() == "s";
+                    
+                    Console.Write("⭐ É edição especial/colecionador? (S/N): ");
+                    venda.EdicaoEspecial = Console.ReadLine().ToLower() == "s";
+                    
+                    venda.Classificacao = "Everyone";
+
+                    gerenciador.AdicionarVenda(venda);
+                    Console.WriteLine($"\n✅ Venda de {venda.TituloJogo} registrada!");
+                    Console.WriteLine("💨 Way past cool!");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"💥 Erro ao adicionar venda: {ex.Message}");
+                }
+            }
+
+            static void ListarVendas()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine("\n📄 --- RELATÓRIO DE VENDAS - SONIC TEAM ---");
+                
+                if (!vendas.Any())
+                {
+                    Console.WriteLine("📭 Nenhuma venda registrada. Gotta go faster!");
+                    return;
+                }
+
+                foreach (var venda in vendas)
+                {
+                    var emojiDLC = venda.IncluiDLC ? "🔄" : "";
+                    var emojiMidia = venda.TipoMidia.ToLower() == "digital" ? "📱" : "💿";
+                    var emojiEspecial = venda.EdicaoEspecial ? "⭐" : "";
+                    var emojiEra = GetEmojiEra(venda.Era);
+                    var emojiTipo = GetEmojiTipoJogo(venda.TipoJogo);
+                    
+                    Console.WriteLine($"\n🆔 ID: {venda.Id}");
+                    Console.WriteLine($"🎮 {venda.TituloJogo}");
+                    Console.WriteLine($"👤 {venda.PersonagemPrincipal} vs 🦹 {venda.VilaoPrincipal}");
+                    Console.WriteLine($"📀 {emojiEra} {venda.Era} | {emojiTipo} {venda.TipoJogo}");
+                    Console.WriteLine($"🖥️ {venda.Plataforma} | 💎 {venda.Edicao} {emojiEspecial}{emojiDLC}");
+                    Console.WriteLine($"💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                    Console.WriteLine($"📦 {venda.TipoMidia} {emojiMidia} | 👶 {venda.Classificacao}");
+                    Console.WriteLine($"📅 Data: {venda.DataVenda:dd/MM/yyyy HH:mm}");
+                    Console.WriteLine("─".PadRight(70, '─'));
+                }
+            }
+
+            static void ExibirEstatisticasGreenHill()
+            {
+                var vendas = gerenciador.ObterVendas();
+                var totalVendas = gerenciador.CalcularTotalVendas();
+                var totalJogos = gerenciador.CalcularTotalJogosVendidos();
+                
+                Console.WriteLine($"\n📊 --- ESTATÍSTICAS GREEN HILL ZONE ---");
+                Console.WriteLine($"📈 Total de transações: {vendas.Count}");
+                Console.WriteLine($"🎮 Total de jogos vendidos: {totalJogos}");
+                Console.WriteLine($"💰 Valor total em vendas: R$ {totalVendas}");
+                
+                if (vendas.Any())
+                {
+                    var vendaMaisCara = vendas.OrderByDescending(v => v.Total).First();
+                    var jogoMaisVendido = vendas.GroupBy(v => v.TituloJogo)
+                                               .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                               .First();
+                    
+                    Console.WriteLine($"🏆 Jogo mais vendido: {jogoMaisVendido.Key}");
+                    Console.WriteLine($"   💨 Rings collected: {jogoMaisVendido.Sum(v => v.Quantidade)} units");
+                    Console.WriteLine($"💰 Maior venda: {vendaMaisCara.TituloJogo} - R$ {vendaMaisCara.Total}");
+                    
+                    var vendasClassic = vendas.Count(v => v.Era == "Classic");
+                    var vendasModern = vendas.Count(v => v.Era == "Modern");
+                    Console.WriteLine($"📀 Era Clássica (1991-1994): {vendasClassic}");
+                    Console.WriteLine($"🚀 Era Moderna (2006+): {vendasModern}");
+                }
+            }
+
+            static void BuscarPorJogo()
+            {
+                Console.Write("\n🔍 Digite o nome do jogo Sonic para buscar: ");
+                var termo = Console.ReadLine().ToLower();
+                
+                var vendasFiltradas = gerenciador.ObterVendas()
+                    .Where(v => v.TituloJogo.ToLower().Contains(termo))
+                    .ToList();
+
+                Console.WriteLine($"\n🎯 --- VENDAS ENCONTRADAS PARA '{termo}' ---");
+                
+                if (!vendasFiltradas.Any())
+                {
+                    Console.WriteLine("💨 Nenhuma venda encontrada. You're too slow!");
+                    return;
+                }
+
+                foreach (var venda in vendasFiltradas)
+                {
+                    var zona = CatalogoSonic.ZonasIconicas.ContainsKey(venda.TituloJogo) 
+                        ? CatalogoSonic.ZonasIconicas[venda.TituloJogo] 
+                        : "Various Zones";
+                    
+                    Console.WriteLine($"🎮 {venda.TituloJogo}");
+                    Console.WriteLine($"   🗺️ {zona} | 🖥️ {venda.Plataforma}");
+                    Console.WriteLine($"   💰 R$ {venda.Preco} x {venda.Quantidade} = R$ {venda.Total}");
+                }
+                
+                var totalJogo = vendasFiltradas.Sum(v => v.Quantidade);
+                var valorTotalJogo = vendasFiltradas.Sum(v => v.Total);
+                Console.WriteLine($"\n📊 Total para este jogo: {totalJogo} rings | R$ {valorTotalJogo}");
+            }
+
+            static void RelatorioPorPlataforma()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine($"\n🎮 --- VENDAS POR PLATAFORMA ---");
+                
+                var porPlataforma = vendas.GroupBy(v => v.Plataforma)
+                                         .OrderByDescending(g => g.Sum(v => v.Quantidade));
+                
+                foreach (var grupo in porPlataforma)
+                {
+                    var totalUnidades = grupo.Sum(v => v.Quantidade);
+                    var totalValor = grupo.Sum(v => v.Total);
+                    var emoji = GetEmojiPlataforma(grupo.Key);
+                    Console.WriteLine($"{emoji} {grupo.Key}: {totalUnidades} rings | R$ {totalValor}");
+                }
+            }
+
+            static void TopJogosMaisVendidos()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine($"\n🏆 --- TOP SONIC GAMES ---");
+                
+                var topJogos = vendas.GroupBy(v => v.TituloJogo)
+                                    .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                    .Take(5);
+                
+                int posicao = 1;
+                foreach (var jogo in topJogos)
+                {
+                    var emojiPosicao = posicao == 1 ? "👑" : posicao == 2 ? "🥈" : posicao == 3 ? "🥉" : "🎯";
+                    var totalUnidades = jogo.Sum(v => v.Quantidade);
+                    var totalValor = jogo.Sum(v => v.Total);
+                    var ano = CatalogoSonic.JogosSonic.First(j => j.Titulo == jogo.Key).Ano;
+                    var personagem = CatalogoSonic.JogosSonic.First(j => j.Titulo == jogo.Key).Personagem;
+                    
+                    Console.WriteLine($"{emojiPosicao} {posicao}º - {jogo.Key}");
+                    Console.WriteLine($"   👤 {personagem} | 📀 {ano}");
+                    Console.WriteLine($"   📦 {totalUnidades} rings | 💰 R$ {totalValor}");
+                    posicao++;
+                }
+            }
+
+            static void AnalisePorEra()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine($"\n📅 --- ANÁLISE POR ERA SONIC ---");
+                
+                var porEra = vendas.GroupBy(v => v.Era)
+                                  .OrderBy(g => GetOrdemEra(g.Key));
+                
+                foreach (var grupo in porEra)
+                {
+                    var totalUnidades = grupo.Sum(v => v.Quantidade);
+                    var totalValor = grupo.Sum(v => v.Total);
+                    var emoji = GetEmojiEra(grupo.Key);
+                    Console.WriteLine($"{emoji} {grupo.Key} Era: {totalUnidades} units | R$ {totalValor}");
+                    
+                    var jogosNaEra = grupo.Select(v => v.TituloJogo).Distinct();
+                    foreach (var jogo in jogosNaEra.Take(3)) // Mostra apenas os 3 primeiros
+                    {
+                        var vendasJogo = grupo.Where(v => v.TituloJogo == jogo).Sum(v => v.Quantidade);
+                        Console.WriteLine($"   🎮 {jogo}: {vendasJogo} units");
+                    }
+                    if (jogosNaEra.Count() > 3)
+                        Console.WriteLine($"   ... e mais {jogosNaEra.Count() - 3} jogos");
+                }
+            }
+
+            static void RelatorioChaosEmeralds()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine($"\n💎 --- RELATÓRIO CHAOS EMERALDS ---");
+                Console.WriteLine("🌈 ALL SEVEN CHAOS EMERALDS REPORT");
+                
+                var totalRings = vendas.Sum(v => v.Quantidade);
+                var totalRevenue = vendas.Sum(v => v.Total);
+                var platformGames = vendas.Count(v => v.TipoJogo.Contains("Platform"));
+                var adventureGames = vendas.Count(v => v.TipoJogo.Contains("Adventure"));
+                var racingGames = vendas.Count(v => v.TipoJogo.Contains("Racing"));
+                
+                Console.WriteLine($"📊 Total Rings Collected: {totalRings}");
+                Console.WriteLine($"💰 Total Revenue: R$ {totalRevenue}");
+                Console.WriteLine($"🌀 Platform Games: {platformGames}");
+                Console.WriteLine($"🌍 Adventure Games: {adventureGames}");
+                Console.WriteLine($"🏁 Racing Games: {racingGames}");
+                
+                var mostPopularCharacter = vendas.GroupBy(v => v.PersonagemPrincipal)
+                                                .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                                .FirstOrDefault();
+                
+                if (mostPopularCharacter != null)
+                {
+                    Console.WriteLine($"👤 Most Popular Hero: {mostPopularCharacter.Key}");
+                }
+
+                var bestSellingVillain = vendas.GroupBy(v => v.VilaoPrincipal)
+                                              .OrderByDescending(g => g.Sum(v => v.Quantidade))
+                                              .FirstOrDefault();
+                
+                if (bestSellingVillain != null)
+                {
+                    Console.WriteLine($"🦹 Best Selling Villain: {bestSellingVillain.Key}");
+                }
+                
+                Console.WriteLine("🌈 SUPER SONIC TRANSFORMATION ACHIEVED!");
+            }
+
+            static void MapaZonasIconicas()
+            {
+                var vendas = gerenciador.ObterVendas();
+                
+                Console.WriteLine($"\n🗺️ --- MAPA DE ZONAS ICÔNICAS ---");
+                
+                var zonasComVendas = vendas.Where(v => CatalogoSonic.ZonasIconicas.ContainsKey(v.TituloJogo))
+                                          .GroupBy(v => v.TituloJogo);
+                
+                foreach (var grupo in zonasComVendas)
+                {
+                    var jogo = grupo.Key;
+                    var zona = CatalogoSonic.ZonasIconicas[jogo];
+                    var totalVendas = grupo.Sum(v => v.Quantidade);
+                    var ano = CatalogoSonic.JogosSonic.First(j => j.Titulo == jogo).Ano;
+                    
+                    Console.WriteLine($"🎮 {jogo}");
+                    Console.WriteLine($"   🗺️ {zona}");
+                    Console.WriteLine($"   📀 {ano} | 📦 Units: {totalVendas}");
+                    Console.WriteLine();
+                }
+            }
+
+            static string GetEmojiEra(string era)
+            {
+                return era switch
+                {
+                    "Classic" => "📀",
+                    "32-bit" => "💿",
+                    "Dreamcast" => "🌀",
+                    "Modern" => "🚀",
+                    _ => "🎮"
+                };
+            }
+
+            static string GetEmojiTipoJogo(string tipo)
+            {
+                return tipo switch
+                {
+                    string t when t.Contains("Platform") => "🌀",
+                    string t when t.Contains("Adventure") => "🌍",
+                    string t when t.Contains("Racing") => "🏁",
+                    string t when t.Contains("Puzzle") => "🧩",
+                    "Pinball" => "🎱",
+                    "Isometric" => "🔲",
+                    "Open Zone" => "🗺️",
+                    _ => "🎯"
+                };
+            }
+
+            static string GetEmojiPlataforma(string plataforma)
+            {
+                return plataforma switch
+                {
+                    string p when p.Contains("Mega Drive") => "🔵",
+                    string p when p.Contains("Dreamcast") => "🌀",
+                    string p when p.Contains("PS") => "🎮",
+                    string p when p.Contains("Xbox") => "🟢",
+                    "Switch" => "🔴",
+                    "PC" => "🖥️",
+                    "Wii" => "🏓",
+                    "Game Gear" => "📱",
+                    _ => "💿"
+                };
+            }
+
+            static int GetOrdemEra(string era)
+            {
+                return era switch
+                {
+                    "Classic" => 1,
+                    "32-bit" => 2,
+                    "Dreamcast" => 3,
+                    "Modern" => 4,
+                    _ => 5
+                };
+            }
+        }
+    }
+
+</body>
+</html>
